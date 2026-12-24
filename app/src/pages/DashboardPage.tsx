@@ -1,0 +1,212 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useApp, canManage, isOwner } from '../state/AppContext';
+import { callWorkspace, errorMessage } from '../lib/api';
+import { vnMonth, cn } from '../lib/utils';
+import type { DashboardData, Device } from '../types';
+import { AppShell } from '../components/Layout';
+import { Alert, LoadingBlock, ResultBadge, StatusBadge } from '../components/ui';
+
+type KpiKey = 'TOTAL' | 'INSPECTED' | 'UNINSPECTED' | 'RECHARGE' | 'REPLACEMENT';
+
+function addMonths(period: string, delta: number): string {
+  const [y, m] = period.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/** Đồng hồ áp suất: kim chỉ % hoàn thành kỳ (vùng đỏ → cam → xanh) */
+function PressureGauge({ percent, inspected, total }: { percent: number; inspected: number; total: number }) {
+  const p = Math.max(0, Math.min(100, percent));
+  const R = 90;
+  const totalLen = Math.PI * R;
+  const angle = -90 + 180 * (p / 100);
+  const seg = (from: number, to: number) => ({
+    dasharray: `${(to - from) * totalLen} ${totalLen}`,
+    dashoffset: -(from * totalLen),
+  });
+  return (
+    <div className="relative mx-auto w-[260px] max-w-full">
+      <svg viewBox="0 0 220 132" className="w-full" role="img" aria-label={`Hoàn thành ${p}%`}>
+        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#E2E8F0" strokeWidth="18" strokeLinecap="butt" />
+        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#DC2626" strokeWidth="18" {...seg(0, 0.6)} />
+        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#F59E0B" strokeWidth="18" {...seg(0.6, 0.9)} />
+        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#16A34A" strokeWidth="18" {...seg(0.9, 1)} />
+        <g transform={`rotate(${angle} 110 110)`}>
+          <line x1="110" y1="110" x2="110" y2="34" stroke="#0F172A" strokeWidth="4" strokeLinecap="round" />
+        </g>
+        <circle cx="110" cy="110" r="10" fill="#0F172A" />
+        <circle cx="110" cy="110" r="4" fill="#F8FAFC" />
+      </svg>
+      <div className="absolute inset-x-0 bottom-0 text-center">
+        <div className="text-3xl font-extrabold leading-none text-pccc-ink">{p.toFixed(1)}%</div>
+        <div className="mt-0.5 text-xs font-semibold text-slate-600">{inspected} / {total} thiết bị đã kiểm tra</div>
+      </div>
+    </div>
+  );
+}
+
+export default function DashboardPage() {
+  const nav = useNavigate();
+  const { current, auth, config } = useApp();
+  const [period, setPeriod] = useState(() => vnMonth());
+  const [duty, setDuty] = useState('');
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [kpi, setKpi] = useState<KpiKey | ''>('');
+  const [search, setSearch] = useState('');
+
+  const token = auth?.token || '';
+  const role = auth?.user.role;
+
+  const load = useCallback(async () => {
+    if (!current || !token) return;
+    setError('');
+    try {
+      const [dash, list] = await Promise.all([
+        callWorkspace<DashboardData>(current, 'getDashboard', { period, duty_position: duty || undefined }, token),
+        callWorkspace<{ devices: Device[] }>(current, 'listDevices', { filters: { period, duty_position: duty || undefined } }, token),
+      ]);
+      setData(dash);
+      setDevices(list.devices || []);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [current, token, period, duty]);
+
+  useEffect(() => {
+    setLoading(true);
+    load();
+  }, [load]);
+
+  const filtered = useMemo(() => {
+    let list = devices;
+    if (kpi === 'TOTAL') list = list.filter((d) => d.computed_status !== 'DECOMMISSIONED');
+    if (kpi === 'INSPECTED') list = list.filter((d) => d.computed_status !== 'DECOMMISSIONED' && d.inspected_in_period);
+    if (kpi === 'UNINSPECTED') list = list.filter((d) => d.computed_status !== 'DECOMMISSIONED' && !d.inspected_in_period);
+    if (kpi === 'RECHARGE') list = list.filter((d) => d.category === 'BINH_CHUA_CHAY' && (d.computed_status === 'EXPIRED' || d.computed_status === 'EXPIRING_SOON'));
+    if (kpi === 'REPLACEMENT') list = list.filter((d) => d.computed_status === 'DEFECTIVE' || (d.computed_status === 'EXPIRED' && d.category !== 'BINH_CHUA_CHAY'));
+    const q = search.trim().toLowerCase();
+    if (q) list = list.filter((d) => [d.qr_code_id, d.device_code, d.device_name, d.location_detail, d.room_corridor].join(' ').toLowerCase().includes(q));
+    return list;
+  }, [devices, kpi, search]);
+
+  const isCurrent = period === vnMonth();
+  const onboarded = current ? localStorage.getItem(`pccc_onboarded_${current.workspace_id}`) === '1' : true;
+
+  const cards: Array<{ key: KpiKey; title: string; value: number; sub?: string; tone: string; icon: string }> = data
+    ? [
+        { key: 'TOTAL', title: 'Tổng số thiết bị PCCC', value: data.total, sub: 'Đang quản lý (chưa thu hồi)', tone: 'border-slate-400 bg-white', icon: '◆' },
+        { key: 'INSPECTED', title: 'Đã kiểm tra trong kỳ', value: data.inspected, sub: `Đạt ${data.passed} • Không đạt ${data.failed}`, tone: 'border-pccc-green bg-pccc-greenSoft/60', icon: '✔' },
+        { key: 'UNINSPECTED', title: 'Chưa kiểm tra trong kỳ', value: data.uninspected, sub: 'Cần quét QR kiểm tra', tone: 'border-pccc-amber bg-pccc-amberSoft/60', icon: '◷' },
+        { key: 'RECHARGE', title: 'Cần nạp sạc bổ sung', value: data.need_recharge, sub: 'Bình chữa cháy hết hạn / sắp hạn', tone: 'border-pccc-amber bg-white', icon: '▲' },
+        { key: 'REPLACEMENT', title: 'Cần thay thế / Sửa chữa', value: data.need_replacement, sub: 'Không đạt hoặc hết hạn', tone: 'border-pccc-red bg-pccc-redSoft/60', icon: '✖' },
+      ]
+    : [];
+
+  return (
+    <AppShell title="Tổng quan kiểm tra" subtitle={`Kỳ kiểm tra: tháng ${period} (giờ Việt Nam)`}>
+      {isOwner(role) && !onboarded ? (
+        <Alert tone="warn" className="mb-3">
+          Công trình chưa hoàn tất thiết lập ban đầu.{' '}
+          <button type="button" className="font-bold underline" onClick={() => nav('/onboarding')}>Mở Onboarding</button>
+        </Alert>
+      ) : null}
+      {error ? <Alert className="mb-3">{error}</Alert> : null}
+
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <button type="button" className="btn-ghost min-h-[44px] px-3" onClick={() => setPeriod((p) => addMonths(p, -1))} aria-label="Kỳ trước">‹ Kỳ trước</button>
+        <div className="mono text-center text-sm font-bold text-pccc-ink">{period}</div>
+        <button type="button" className="btn-ghost min-h-[44px] px-3" onClick={() => setPeriod((p) => addMonths(p, 1))} aria-label="Kỳ sau">Kỳ sau ›</button>
+      </div>
+      {!isCurrent ? (
+        <button type="button" className="mb-3 w-full text-center text-xs font-semibold text-pccc-redDark underline" onClick={() => setPeriod(vnMonth())}>
+          Quay về kỳ hiện tại ({vnMonth()})
+        </button>
+      ) : null}
+
+      {config && config.duty_positions.length > 0 ? (
+        <div className="no-scrollbar -mx-3 mb-3 flex gap-2 overflow-x-auto px-3 pb-1">
+          <button type="button" className={cn('chip shrink-0', !duty && 'chip-active')} onClick={() => { setDuty(''); setKpi(''); }}>Tất cả vị trí</button>
+          {config.duty_positions.map((p) => (
+            <button key={p.code} type="button" className={cn('chip shrink-0', duty === p.code && 'chip-active')} onClick={() => { setDuty(p.code); setKpi(''); }}>
+              {p.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {loading && !data ? (
+        <LoadingBlock label="Đang tải số liệu kỳ…" />
+      ) : data ? (
+        <>
+          <div className="panel mb-3 px-4 pb-4 pt-3">
+            <div className="mb-1 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Tiến độ hoàn thành kỳ {data.period}</div>
+            <PressureGauge percent={data.progress_percent} inspected={data.inspected} total={data.total} />
+          </div>
+
+          <div className="mb-3 grid grid-cols-2 gap-2">
+            {cards.map((c, i) => (
+              <button
+                key={c.key}
+                type="button"
+                onClick={() => setKpi(kpi === c.key ? '' : c.key)}
+                className={cn('rounded-xl border-2 p-3 text-left transition-colors', c.tone, kpi === c.key && 'ring-2 ring-pccc-ink ring-offset-1', i === 4 && 'col-span-2')}
+                aria-pressed={kpi === c.key}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-pccc-ink2">{c.title}</span>
+                  <span aria-hidden className="text-base">{c.icon}</span>
+                </div>
+                <div className="mt-1 text-3xl font-extrabold leading-none text-pccc-ink">{c.value}</div>
+                {c.sub ? <div className="mt-1 text-[11px] font-medium text-slate-600">{c.sub}</div> : null}
+              </button>
+            ))}
+          </div>
+
+          {canManage(role) ? (
+            <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <button type="button" className="btn-dark min-h-[48px] text-sm" onClick={() => nav('/admin')}>Quản trị thiết bị</button>
+              <button type="button" className="btn-ghost min-h-[48px] text-sm" onClick={() => nav('/admin?tab=export')}>Xuất sổ / báo cáo</button>
+              <button type="button" className="btn-ghost min-h-[48px] text-sm" onClick={() => nav('/users')}>Nhân sự</button>
+              <button type="button" className="btn-ghost min-h-[48px] text-sm" onClick={() => nav('/config')}>Cấu hình</button>
+            </div>
+          ) : null}
+
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-base font-extrabold text-pccc-ink">
+              {kpi ? cards.find((c) => c.key === kpi)?.title : 'Danh sách thiết bị'} <span className="text-sm font-semibold text-slate-500">({filtered.length})</span>
+            </h2>
+            {kpi ? <button type="button" className="text-xs font-bold text-pccc-redDark underline" onClick={() => setKpi('')}>Bỏ lọc KPI</button> : null}
+          </div>
+          <input className="field mb-2" placeholder="Tìm theo mã QR, mã hiệu, tên, vị trí…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <div className="space-y-2">
+            {filtered.slice(0, 40).map((d) => (
+              <button key={d.id} type="button" onClick={() => nav(`/device/${encodeURIComponent(d.qr_code_id)}`)} className="tag-card block w-full p-3 pl-4 text-left" style={{ ['--tag-color' as string]: d.computed_status === 'DEFECTIVE' ? '#DC2626' : d.computed_status === 'EXPIRED' || d.computed_status === 'EXPIRING_SOON' ? '#F59E0B' : d.computed_status === 'DECOMMISSIONED' ? '#64748B' : '#16A34A' }}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="mono text-xs font-semibold text-slate-600">{d.qr_code_id} • {d.device_code}</div>
+                  <div className="truncate text-sm font-bold text-pccc-ink">{d.device_name}</div>
+                  <div className="truncate text-xs text-slate-600">{d.room_corridor ? `${d.room_corridor} — ` : ''}{d.location_detail || d.elevation_section}</div>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <StatusBadge status={d.computed_status} short />
+                  {d.inspected_in_period ? <ResultBadge result={d.period_result || ''} /> : <span className="text-[11px] font-semibold text-slate-500">Chưa kiểm tra kỳ này</span>}
+                </div>
+              </div>
+            </button>
+          ))}
+            {filtered.length === 0 ? <div className="panel p-6 text-center text-sm text-slate-600">Không có thiết bị phù hợp bộ lọc.</div> : null}
+            {filtered.length > 40 ? (
+              <button type="button" className="btn-ghost w-full" onClick={() => nav('/devices')}>Xem tất cả {filtered.length} thiết bị →</button>
+            ) : null}
+          </div>
+        </>
+      ) : null}
+    </AppShell>
+  );
+}

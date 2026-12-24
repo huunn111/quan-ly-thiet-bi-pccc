@@ -1,0 +1,124 @@
+@import '@fontsource/be-vietnam-pro/400.css';
+@import '@fontsource/be-vietnam-pro/500.css';
+@import '@fontsource/be-vietnam-pro/600.css';
+@import '@fontsource/be-vietnam-pro/700.css';
+@import '@fontsource/be-vietnam-pro/800.css';
+@import '@fontsource/roboto-mono/400.css';
+@import '@fontsource/roboto-mono/500.css';
+@import '@fontsource/roboto-mono/700.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --page-bg: #eef2f7;
+  --tag-color: #0f172a;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--page-bg);
+  color: #0f172a;
+  font-family: 'Be Vietnam Pro', system-ui, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:focus-visible {
+  outline: 3px solid #f59e0b;
+  outline-offset: 2px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+@layer components {
+  .tap {
+    @apply min-h-[48px] inline-flex items-center justify-center gap-2 rounded-lg px-4 font-semibold transition-colors select-none disabled:opacity-45 disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply tap bg-pccc-red text-white hover:bg-pccc-redDark active:bg-pccc-redDark;
+  }
+  .btn-dark {
+    @apply tap bg-pccc-ink text-white hover:bg-pccc-ink2 active:bg-pccc-ink2;
+  }
+  .btn-ghost {
+    @apply tap border border-pccc-line bg-white text-pccc-ink hover:bg-slate-100;
+  }
+  .btn-green {
+    @apply tap bg-pccc-green text-white hover:bg-pccc-greenDark;
+  }
+  .btn-danger-outline {
+    @apply tap border-2 border-pccc-red bg-white text-pccc-redDark hover:bg-pccc-redSoft;
+  }
+  .field {
+    @apply w-full min-h-[48px] rounded-lg border border-pccc-line bg-white px-3 py-2 text-base text-pccc-ink placeholder:text-slate-400 focus:border-pccc-ink focus:outline-none;
+  }
+  .label {
+    @apply mb-1 block text-sm font-semibold text-pccc-ink2;
+  }
+  .panel {
+    @apply rounded-xl border border-pccc-line bg-white;
+  }
+  .chip {
+    @apply inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-pccc-line bg-white px-3.5 text-sm font-semibold text-pccc-ink2;
+  }
+  .chip-active {
+    @apply border-pccc-ink bg-pccc-ink text-white;
+  }
+  .mono {
+    @apply font-mono tracking-tight;
+  }
+  .tag-card {
+    position: relative;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid var(--tag-color);
+    border-radius: 10px;
+    box-shadow: 0 1px 0 rgba(15, 23, 42, 0.06), 0 8px 20px -16px rgba(15, 23, 42, 0.45);
+  }
+  .tag-card::before {
+    content: '';
+    position: absolute;
+    left: -11px;
+    top: 20px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--page-bg);
+    border: 1px solid #cbd5e1;
+  }
+  .hazard {
+    background: repeating-linear-gradient(-45deg, #f59e0b 0 12px, #0f172a 12px 24px);
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+/* Tôn trọng prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

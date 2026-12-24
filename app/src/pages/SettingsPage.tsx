@@ -1,0 +1,137 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useApp, canManage, isOwner } from '../state/AppContext';
+import { callWorkspace, errorMessage } from '../lib/api';
+import { ROLE_LABELS } from '../data/checklists';
+import { formatDateTime } from '../lib/utils';
+import { AppShell } from '../components/Layout';
+import { Alert, Footer, InfoRow, Spinner } from '../components/ui';
+
+export default function SettingsPage() {
+  const nav = useNavigate();
+  const { current, auth, config, sync, workspaces, logout, runSync, refreshSync, switchWorkspace, removeWorkspace, online } = useApp();
+  const [oldPw, setOldPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [newPw2, setNewPw2] = useState('');
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const pending = sync.inspections + sync.images + sync.replacements;
+
+  const changePw = async () => {
+    if (!current) return;
+    setError(''); setNotice('');
+    if (newPw.length < 6) { setError('Mật khẩu mới phải từ 6 ký tự.'); return; }
+    if (newPw !== newPw2) { setError('Nhập lại mật khẩu mới không khớp.'); return; }
+    setBusy('pw');
+    try {
+      await callWorkspace(current, 'changeOwnPassword', { old_password: oldPw, new_password: newPw }, auth?.token || '');
+      setOldPw(''); setNewPw(''); setNewPw2('');
+      setNotice('Đã đổi mật khẩu. Các thiết bị khác đang đăng nhập tài khoản này sẽ bị đăng xuất.');
+    } catch (e) { setError(errorMessage(e)); } finally { setBusy(''); }
+  };
+
+  const doLogout = async () => {
+    if (pending > 0 && !window.confirm(`Còn ${pending} mục chưa đồng bộ trong hàng đợi. Đăng xuất khi chưa đồng bộ sẽ phải đăng nhập lại mới gửi được. Vẫn đăng xuất?`)) return;
+    await logout();
+    nav('/login', { replace: true });
+  };
+
+  const doRemove = (id: string, name: string) => {
+    if (!window.confirm(`Gỡ công trình "${name || id}" khỏi máy này? Dữ liệu hàng đợi offline của công trình này trên máy sẽ bị xóa. Dữ liệu trên Google Drive không bị ảnh hưởng.`)) return;
+    removeWorkspace(id);
+    setNotice('Đã gỡ công trình khỏi máy.');
+  };
+
+  return (
+    <AppShell title="Cài đặt" subtitle="Tài khoản, công trình, đồng bộ">
+      {error ? <Alert className="mb-2">{error}</Alert> : null}
+      {notice ? <Alert tone="success" className="mb-2">{notice}</Alert> : null}
+
+      <section className="panel mb-3 p-3">
+        <h2 className="mb-1 text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Tài khoản</h2>
+        {auth ? (
+          <>
+            <InfoRow label="Họ và tên" value={auth.user.full_name} />
+            <InfoRow label="Tên đăng nhập" value={auth.user.username} mono />
+            <InfoRow label="Vai trò" value={ROLE_LABELS[auth.user.role]} />
+            <InfoRow label="Phiên hết hạn" value={formatDateTime(auth.expires_at)} />
+          </>
+        ) : <p className="text-sm text-slate-600">Chưa đăng nhập.</p>}
+      </section>
+
+      {auth ? (
+        <section className="panel mb-3 space-y-3 p-3">
+          <h2 className="text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Đổi mật khẩu</h2>
+          <div>
+            <label className="label" htmlFor="st-old">Mật khẩu hiện tại</label>
+            <input id="st-old" type="password" className="field" value={oldPw} onChange={(e) => setOldPw(e.target.value)} autoComplete="current-password" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><label className="label" htmlFor="st-new">Mật khẩu mới (≥ 6 ký tự)</label><input id="st-new" type="password" className="field" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" /></div>
+            <div><label className="label" htmlFor="st-new2">Nhập lại mật khẩu mới</label><input id="st-new2" type="password" className="field" value={newPw2} onChange={(e) => setNewPw2(e.target.value)} autoComplete="new-password" /></div>
+          </div>
+          <button type="button" className="btn-primary w-full" disabled={busy === 'pw' || !oldPw || newPw.length < 6} onClick={changePw}>{busy === 'pw' ? <Spinner /> : null} Đổi mật khẩu</button>
+        </section>
+      ) : null}
+
+      {current ? (
+        <section className="panel mb-3 p-3">
+          <h2 className="mb-1 text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Công trình hiện tại</h2>
+          <InfoRow label="Tên công trình" value={config?.organization_name || current.org_name || '—'} />
+          <InfoRow label="Mã công trình (tenant_id)" value={current.tenant_id} mono />
+          <InfoRow label="Mã vùng dữ liệu offline" value={current.workspace_id} mono />
+          <InfoRow label="Địa chỉ API (Apps Script)" value={current.api_url} mono />
+          <InfoRow label="Địa chỉ ứng dụng" value={current.app_base_url || '—'} mono />
+          {config?.forward_api_url ? <InfoRow label="Đang chuyển tiếp tới" value={<span className="text-pccc-amberDark">{config.forward_api_url} (máy chủ cũ chuyển tiếp sang nhà lưu trữ mới)</span>} mono /> : null}
+          <InfoRow label="Kết nối mạng" value={online ? 'Trực tuyến' : 'Ngoại tuyến — dữ liệu được lưu chờ gửi'} />
+          <InfoRow label="Đồng bộ lần cuối" value={sync.lastSyncAt ? formatDateTime(sync.lastSyncAt) : '—'} />
+          <InfoRow label="Hàng đợi chờ gửi" value={`${sync.inspections} kiểm tra • ${sync.images} ảnh • ${sync.replacements} thay mới/nạp sạc${sync.errors ? ` • ${sync.errors} lỗi` : ''}`} />
+          {sync.lastError ? <Alert tone="warn" className="mt-2">{sync.lastError}</Alert> : null}
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" className="btn-dark" disabled={sync.syncing || !online} onClick={() => { runSync().then(() => refreshSync()); }}>{sync.syncing ? <Spinner /> : null} Đồng bộ ngay</button>
+            <button type="button" className="btn-ghost" onClick={() => nav('/connect')}>Đổi / thêm công trình</button>
+          </div>
+        </section>
+      ) : null}
+
+      {canManage(auth?.user.role) ? (
+        <section className="panel mb-3 p-3">
+          <h2 className="mb-2 text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Quản trị</h2>
+          <div className="grid gap-2">
+            <button type="button" className="btn-ghost" onClick={() => nav('/admin')}>Quản trị thiết bị (tem QR, import/export…)</button>
+            {isOwner(auth?.user.role) ? (
+              <>
+                <button type="button" className="btn-ghost" onClick={() => nav('/users')}>Quản lý nhân sự</button>
+                <button type="button" className="btn-ghost" onClick={() => nav('/config')}>Cấu hình hệ thống</button>
+                <button type="button" className="btn-ghost" onClick={() => nav('/migrate')}>Chuyển nhà lưu trữ (đổi tài khoản Google Drive)</button>
+              </>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {workspaces.length > 0 ? (
+        <section className="panel mb-3 p-3">
+          <h2 className="mb-2 text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Công trình đã kết nối trên máy ({workspaces.length})</h2>
+          <div className="space-y-2">
+            {workspaces.map((w) => (
+              <div key={w.workspace_id} className="flex items-center justify-between gap-2 rounded-lg border border-pccc-line p-2.5">
+                <button type="button" className="min-w-0 flex-1 text-left" onClick={() => { if (w.workspace_id !== current?.workspace_id) { switchWorkspace(w.workspace_id); setNotice(`Đã chuyển sang công trình ${w.org_name || w.tenant_id}.`); } }}>
+                  <div className="truncate text-sm font-bold text-pccc-ink">{w.org_name || w.tenant_id}{w.workspace_id === current?.workspace_id ? ' (đang dùng)' : ''}</div>
+                  <div className="mono truncate text-[11px] text-slate-500">{w.tenant_id} • {w.workspace_id}</div>
+                </button>
+                {w.workspace_id !== current?.workspace_id ? <button type="button" className="tap min-h-[44px] shrink-0 px-2 text-xs font-semibold text-pccc-redDark" onClick={() => doRemove(w.workspace_id, w.org_name)}>Gỡ</button> : null}
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {auth ? <button type="button" className="btn-danger-outline mb-4 w-full" onClick={doLogout}>Đăng xuất</button> : null}
+
+      <Footer className="pb-2" />
+    </AppShell>
+  );
+}

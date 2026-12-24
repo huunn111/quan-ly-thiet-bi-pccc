@@ -1,0 +1,118 @@
+import QRCode from 'qrcode';
+import { jsPDF } from 'jspdf';
+import type { AppConfig, Device } from '../types';
+import { buildCardUrl } from './qr';
+import { categoryLabel, downloadDataUrl } from './utils';
+
+interface TagInput {
+  device: Device;
+  config: AppConfig;
+  apiUrl: string;
+  appBase: string;
+}
+
+function truncate(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  let t = text;
+  if (ctx.measureText(t).width <= maxWidth) return t;
+  while (t.length > 1 && ctx.measureText(t + '…').width > maxWidth) t = t.slice(0, -1);
+  return t + '…';
+}
+
+/** Vẽ 1 tem QR (600x300 logic px, scale 2) bằng canvas để giữ nguyên tiếng Việt có dấu. */
+export async function renderTagCanvas(input: TagInput): Promise<HTMLCanvasElement> {
+  const { device, config, apiUrl, appBase } = input;
+  const W = 600, H = 300, S = 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = W * S; canvas.height = H * S;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Không tạo được canvas.');
+  ctx.scale(S, S);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#0F172A';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, W - 2, H - 2);
+  // Dải màu đỏ PCCC bên trái (tem theo vị trí)
+  ctx.fillStyle = '#DC2626';
+  ctx.fillRect(1, 1, 14, H - 2);
+  // Lỗ treo tem
+  ctx.fillStyle = '#eef2f7';
+  ctx.beginPath(); ctx.arc(36, 30, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#94A3B8'; ctx.lineWidth = 1.5; ctx.stroke();
+
+  ctx.fillStyle = '#0F172A';
+  ctx.textBaseline = 'alphabetic';
+  // Tên đơn vị
+  ctx.font = '600 15px "Be Vietnam Pro", sans-serif';
+  const org = truncate(ctx, config.organization_name || 'ĐƠN VỊ QUẢN LÝ PCCC', 360);
+  ctx.fillText(org, 56, 36);
+  // Tên thiết bị (tối đa 2 dòng)
+  ctx.font = '800 24px "Be Vietnam Pro", sans-serif';
+  const name = device.device_name || categoryLabel(device.category);
+  let line1 = name, line2 = '';
+  if (ctx.measureText(name).width > 360) {
+    let cut = name.length;
+    while (cut > 1 && ctx.measureText(name.slice(0, cut)).width > 360) cut--;
+    line1 = name.slice(0, cut).trim();
+    line2 = truncate(ctx, name.slice(cut).trim(), 360);
+  }
+  ctx.fillText(line1, 56, 74);
+  if (line2) ctx.fillText(line2, 56, 104);
+  // Mã hiệu
+  ctx.font = '700 22px "Roboto Mono", monospace';
+  ctx.fillStyle = '#B91C1C';
+  ctx.fillText(truncate(ctx, device.device_code || '—', 360), 56, 142);
+  // Mã QR định danh vị trí
+  ctx.font = '500 17px "Roboto Mono", monospace';
+  ctx.fillStyle = '#0F172A';
+  ctx.fillText(device.qr_code_id, 56, 170);
+  // Vị trí
+  ctx.font = '500 15px "Be Vietnam Pro", sans-serif';
+  ctx.fillStyle = '#334155';
+  const loc = truncate(ctx, [device.room_corridor, device.location_detail].filter(Boolean).join(' — ') || categoryLabel(device.category), 360);
+  ctx.fillText(loc, 56, 200);
+  const sub = truncate(ctx, `${device.sub_zone} • ${device.duty_position}`, 360);
+  ctx.fillText(sub, 56, 224);
+  // QR
+  const cardUrl = buildCardUrl(appBase, apiUrl, config.tenant_id, device.qr_code_id);
+  const qrData = await QRCode.toDataURL(cardUrl, { width: 420, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0F172A', light: '#FFFFFF' } });
+  const qrImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const im = new Image();
+    im.onload = () => resolve(im);
+    im.onerror = () => reject(new Error('Không tạo được mã QR.'));
+    im.src = qrData;
+  });
+  ctx.drawImage(qrImg, 408, 40, 170, 170);
+  ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 1; ctx.strokeRect(408, 40, 170, 170);
+  // Chân tem
+  ctx.font = '500 12px "Be Vietnam Pro", sans-serif';
+  ctx.fillStyle = '#64748B';
+  ctx.fillText('Quét QR để xem Thẻ theo dõi điện tử', 408, 232);
+  ctx.fillText('Phát triển bởi huunn', 408, 252);
+  ctx.fillText('Kiểm tra định kỳ hàng tháng', 56, 270);
+  return canvas;
+}
+
+export async function downloadTagPng(input: TagInput): Promise<void> {
+  const canvas = await renderTagCanvas(input);
+  downloadDataUrl(`Tem_QR_${input.device.qr_code_id}.png`, canvas.toDataURL('image/png'));
+}
+
+/** In hàng loạt tem QR ra 1 file PDF A4 (3 cột x 8 hàng = 24 tem/trang, tem 63x34mm). */
+export async function printTagsPdf(devices: Device[], base: { config: AppConfig; apiUrl: string; appBase: string }, filename?: string): Promise<void> {
+  if (!devices.length) return;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+  const labelW = 63, labelH = 34, marginX = 6, marginY = 8;
+  const cols = 3, rows = 8;
+  for (let i = 0; i < devices.length; i++) {
+    const posInPage = i % (cols * rows);
+    if (i > 0 && posInPage === 0) doc.addPage();
+    const col = posInPage % cols;
+    const row = Math.floor(posInPage / cols);
+    const x = marginX + col * (labelW + 3);
+    const y = marginY + row * (labelH + 2.5);
+    const canvas = await renderTagCanvas({ device: devices[i], ...base });
+    doc.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', x, y, labelW, labelH);
+  }
+  doc.save(filename || `Tem_QR_PCCC_${devices.length}.pdf`);
+}

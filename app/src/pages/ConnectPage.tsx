@@ -1,0 +1,277 @@
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useApp } from '../state/AppContext';
+import { callApi, errorMessage } from '../lib/api';
+import { parseQrText, readDParamFromLocation } from '../lib/qr';
+import { currentAppBase, isLocalhostBase, formatDateTime } from '../lib/utils';
+import { AppShell } from '../components/Layout';
+import { QrScanner } from '../components/QrScanner';
+import { InstallGuide } from '../components/InstallGuide';
+import { Alert, Footer, LoadingBlock, Modal, Spinner } from '../components/ui';
+import { hapticTap } from '../lib/haptics';
+
+interface PingResult {
+  app_version: string;
+  tenant_id: string;
+  schema_version: string;
+  organization_name?: string;
+}
+
+interface ActivateResult {
+  token: string;
+  expires_at: string;
+  user: { id: string; username: string; full_name: string; role: 'OWNER_ADMIN'; is_active: boolean };
+  pin: string;
+  pin_note: string;
+}
+
+export default function ConnectPage() {
+  const nav = useNavigate();
+  const loc = useLocation();
+  const { workspaces, current, addWorkspace, switchWorkspace, setAuthFor, removeWorkspace } = useApp();
+
+  const [panel, setPanel] = useState<'none' | 'connect' | 'setup'>('none');
+  const [scanning, setScanning] = useState(false);
+  const [paste, setPaste] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+
+  // Setup owner
+  const [apiUrl, setApiUrl] = useState('');
+  const [appBase, setAppBase] = useState(() => (isLocalhostBase(currentAppBase()) ? '' : currentAppBase()));
+  const [ping, setPing] = useState<PingResult | null>(null);
+  const [setupCode, setSetupCode] = useState('');
+  const [username, setUsername] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [password, setPassword] = useState('');
+  const [newPinModal, setNewPinModal] = useState<{ pin: string; wsId: string } | null>(null);
+
+  const connectWith = async (raw: string) => {
+    setError('');
+    setInfo('');
+    const parsed = parseQrText(raw);
+    if (!parsed || parsed.type !== 'connect' || !parsed.api_url) {
+      setError('QR/link không phải mã kết nối công trình hợp lệ.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const p = await callApi<PingResult>(parsed.api_url, 'ping');
+      if (parsed.tenant_id && p.tenant_id !== parsed.tenant_id) {
+        setError('Mã kết nối không khớp công trình này (tenant_id khác).');
+        return;
+      }
+      const ws = addWorkspace({
+        api_url: parsed.api_url,
+        tenant_id: p.tenant_id,
+        org_name: parsed.org_name || p.organization_name || '',
+        app_base_url: parsed.app_url || (isLocalhostBase(currentAppBase()) ? '' : currentAppBase()),
+      });
+      switchWorkspace(ws.workspace_id);
+      hapticTap();
+      nav('/login');
+    } catch (e) {
+      setError(`Không kết nối được: ${errorMessage(e)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // QR Kết nối mở từ URL /connect?d=...
+  useEffect(() => {
+    const d = readDParamFromLocation(loc.search, loc.hash);
+    if (!d) return;
+    const obj = parseQrText(`${loc.search}${loc.hash}#d=${d}`) || parseQrText(`#/connect?d=${d}`);
+    if (obj && obj.type === 'connect' && obj.api_url) {
+      connectWith(`#/connect?d=${d}`);
+    } else {
+      setError('Liên kết kết nối không hợp lệ.');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const checkPing = async () => {
+    setError('');
+    setPing(null);
+    const url = apiUrl.trim();
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/.test(url)) {
+      setError('URL Web App phải có dạng https://script.google.com/macros/s/.../exec');
+      return;
+    }
+    setBusy(true);
+    try {
+      const p = await callApi<PingResult>(url, 'ping');
+      setPing(p);
+      if (!appBase) setAppBase(isLocalhostBase(currentAppBase()) ? '' : currentAppBase());
+    } catch (e) {
+      setError(`Không gọi được ping: ${errorMessage(e)}. Kiểm tra đã Deploy Web App (Execute as: Me, Who has access: Anyone) chưa.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const activate = async () => {
+    if (!ping) return;
+    setError('');
+    if (password.length < 6) { setError('Mật khẩu phải từ 6 ký tự.'); return; }
+    setBusy(true);
+    try {
+      const url = apiUrl.trim();
+      const res = await callApi<ActivateResult>(url, 'activateOwner', {
+        setup_code: setupCode.trim(),
+        username: username.trim(),
+        password,
+        full_name: fullName.trim(),
+        device_info: navigator.userAgent.slice(0, 120),
+      });
+      const ws = addWorkspace({
+        api_url: url,
+        tenant_id: ping.tenant_id,
+        org_name: ping.organization_name || '',
+        app_base_url: appBase.trim(),
+      });
+      switchWorkspace(ws.workspace_id);
+      setAuthFor(ws, { token: res.token, user: res.user, expires_at: res.expires_at });
+      hapticTap();
+      setNewPinModal({ pin: res.pin, wsId: ws.workspace_id });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const dParamLoading = !!readDParamFromLocation(loc.search, loc.hash) && busy;
+
+  return (
+    <AppShell title="Kết nối Công trình" subtitle="Chọn công trình đã lưu hoặc thiết lập công trình mới">
+      {dParamLoading ? <LoadingBlock label="Đang kết nối công trình từ QR…" /> : null}
+      {error ? <Alert className="mb-3">{error}</Alert> : null}
+      {info ? <Alert tone="success" className="mb-3">{info}</Alert> : null}
+
+      {panel === 'none' ? (
+        <>
+          <div className="mb-4 grid gap-2">
+            <button type="button" className="btn-primary w-full" onClick={() => { setPanel('connect'); setScanning(true); setError(''); }}>
+              📷 Quét QR Kết nối / Dán link kết nối
+            </button>
+            <button type="button" className="btn-dark w-full" onClick={() => { setPanel('setup'); setError(''); setPing(null); }}>
+              🛠 Thiết lập Công trình mới (Owner)
+            </button>
+          </div>
+
+          {workspaces.length > 0 ? (
+            <div className="mb-4">
+              <h2 className="mb-2 text-sm font-bold text-pccc-ink2">Công trình đã lưu trên thiết bị này</h2>
+              <div className="space-y-2">
+                {workspaces.map((w) => (
+                  <div key={w.workspace_id} className={`panel p-3 ${current?.workspace_id === w.workspace_id ? 'border-pccc-ink' : ''}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate font-bold text-pccc-ink">{w.org_name || '(Chưa đặt tên đơn vị)'}</div>
+                        <div className="mono text-xs text-slate-600">{w.tenant_id} • {w.workspace_id}</div>
+                        <div className="truncate text-[11px] text-slate-500">{w.api_url}</div>
+                      </div>
+                      <div className="flex shrink-0 flex-col gap-1">
+                        <button type="button" className="btn-ghost min-h-[44px] px-3 text-sm" onClick={() => { switchWorkspace(w.workspace_id); nav('/login'); }}>Mở</button>
+                        <button type="button" className="tap min-h-[44px] px-3 text-xs text-pccc-redDark" onClick={() => { if (confirm(`Xoá công trình "${w.org_name || w.tenant_id}" khỏi thiết bị này? (Dữ liệu trên Google Drive không bị ảnh hưởng)`)) removeWorkspace(w.workspace_id); }}>Xoá</button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="panel mb-4 p-4 text-sm text-slate-600">
+              Chưa có công trình nào. <b>Co-Admin / NVVH</b>: quét QR Kết nối Công trình do Owner chia sẻ.
+              <b> Owner</b>: chọn "Thiết lập Công trình mới" sau khi đã chạy <span className="mono">setup()</span> và Deploy Apps Script.
+            </div>
+          )}
+        </>
+      ) : null}
+
+      {panel === 'connect' ? (
+        <div className="panel p-3">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-bold text-pccc-ink">Quét QR / Dán link kết nối</h2>
+            <button type="button" className="tap min-h-[44px] px-2 text-sm text-slate-600" onClick={() => { setPanel('none'); setScanning(false); }}>Đóng</button>
+          </div>
+          {scanning ? (
+            <QrScanner
+              hint="Đưa mã QR Kết nối Công trình vào khung hình"
+              onDecode={(text) => { setScanning(false); connectWith(text); }}
+            />
+          ) : (
+            <button type="button" className="btn-ghost mb-3 w-full" onClick={() => setScanning(true)}>Mở lại camera quét QR</button>
+          )}
+          <label className="label mt-3" htmlFor="paste-connect">Hoặc dán link kết nối / URL Web App</label>
+          <textarea id="paste-connect" className="field min-h-[84px] font-mono text-xs" value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="https://...github.io/.../#/connect?d=... hoặc https://script.google.com/macros/s/.../exec" />
+          <button type="button" className="btn-primary mt-2 w-full" disabled={busy || !paste.trim()} onClick={() => connectWith(paste)}>
+            {busy ? <Spinner /> : null} Kết nối
+          </button>
+        </div>
+      ) : null}
+
+      {panel === 'setup' ? (
+        <div className="panel p-3">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-bold text-pccc-ink">Thiết lập Công trình mới</h2>
+            <button type="button" className="tap min-h-[44px] px-2 text-sm text-slate-600" onClick={() => setPanel('none')}>Đóng</button>
+          </div>
+          <InstallGuide />
+          <label className="label" htmlFor="api-url">URL Web App (kết thúc bằng /exec)</label>
+          <input id="api-url" className="field font-mono text-xs" value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} placeholder="https://script.google.com/macros/s/.../exec" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+          <label className="label mt-3" htmlFor="app-base">Địa chỉ Web App (để in tem QR, VD https://ten.github.io/repo/)</label>
+          <input id="app-base" className="field font-mono text-xs" value={appBase} onChange={(e) => setAppBase(e.target.value)} placeholder="https://<owner>.github.io/<repo>/" />
+          <button type="button" className="btn-dark mt-3 w-full" disabled={busy} onClick={checkPing}>
+            {busy ? <Spinner /> : null} Kiểm tra kết nối (ping)
+          </button>
+
+          {ping ? (
+            <div className="mt-4 rounded-lg border border-pccc-green bg-pccc-greenSoft p-3 text-sm">
+              <div className="font-bold text-pccc-greenDark">✔ Kết nối thành công</div>
+              <div className="mt-1 text-pccc-ink2">Tenant: <span className="mono font-semibold">{ping.tenant_id}</span> • Phiên bản {ping.app_version}</div>
+              <div className="mt-4 space-y-3 border-t border-pccc-green/40 pt-3">
+                <div>
+                  <label className="label" htmlFor="setup-code">Mã kích hoạt (SETUP_CODE)</label>
+                  <input id="setup-code" className="field font-mono uppercase" value={setupCode} onChange={(e) => setSetupCode(e.target.value.toUpperCase())} placeholder="VD: AB12CD34" autoCapitalize="characters" />
+                </div>
+                <div>
+                  <label className="label" htmlFor="owner-username">Tên đăng nhập Owner</label>
+                  <input id="owner-username" className="field font-mono" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="VD: admin" autoCapitalize="off" />
+                </div>
+                <div>
+                  <label className="label" htmlFor="owner-name">Họ tên</label>
+                  <input id="owner-name" className="field" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Nguyễn Văn A" />
+                </div>
+                <div>
+                  <label className="label" htmlFor="owner-pw">Mật khẩu (≥ 6 ký tự)</label>
+                  <input id="owner-pw" type="password" className="field" value={password} onChange={(e) => setPassword(e.target.value)} />
+                </div>
+                <button type="button" className="btn-primary w-full" disabled={busy || !setupCode || !username || !fullName || !password} onClick={activate}>
+                  {busy ? <Spinner /> : null} Kích hoạt Owner & tạo công trình
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="mt-4 text-center text-xs text-slate-500">Thiết bị này đã lưu {workspaces.length} công trình</div>
+      <Footer />
+
+      <Modal open={!!newPinModal} title="PIN quản trị mới" onClose={() => undefined}>
+        <p className="text-sm text-pccc-ink2">PIN này chỉ hiển thị <b>một lần</b>. Hãy ghi lại và đổi lại trong Cài đặt khi cần. PIN dùng để sửa định danh gốc thiết bị, đổi cấu hình và Factory Reset.</p>
+        <div className="mono my-4 rounded-lg border-2 border-dashed border-pccc-ink bg-slate-50 py-4 text-center text-4xl font-bold tracking-[0.35em]">{newPinModal?.pin}</div>
+        <button
+          type="button"
+          className="btn-primary w-full"
+          onClick={() => { const id = newPinModal?.wsId; setNewPinModal(null); nav('/onboarding', { state: { wsId: id } }); }}
+        >
+          Đã ghi lại — tiếp tục Onboarding
+        </button>
+      </Modal>
+    </AppShell>
+  );
+}

@@ -1,0 +1,13 @@
+{
+  "name": "quan-ly-thiet-bi-pccc",
+  "private": true,
+  "type": "module",
+  "version": "5.0.0",
+  "scripts": {
+    "seed": "node scripts/generate-seed.mjs",
+    "bundle:backend": "node scripts/bundle-backend.mjs"
+  },
+  "devDependencies": {
+    "xlsx": "^0.18.5"
+  }
+}
