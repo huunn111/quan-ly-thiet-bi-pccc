@@ -210,6 +210,11 @@ function activateOwner_(payload) {
       setup_code_salt: '',
       updated_at: now
     });
+    try {
+      var sp = PropertiesService.getScriptProperties();
+      sp.deleteProperty('PCCC_SETUP_CODE_PLAIN');
+      sp.setProperty('PCCC_ADMIN_PIN_PLAIN', newPin); // xem lại được bằng showSetupInfo() cho tới khi đổi PIN
+    } catch (eSp) { /* bỏ qua */ }
     audit_('USER', user.id, 'ACTIVATE_OWNER', user, 'Kích hoạt Owner bằng SETUP_CODE', null, cfg.tenant_id);
 
     var session = createSession_(user, str_(payload.device_info) || 'activateOwner');

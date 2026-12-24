@@ -16,6 +16,12 @@ ApiError.prototype.name = 'ApiError';
 
 function fail_(code, message) { throw new ApiError(code, message); }
 
+/** Ghi log ra cả Logger.log (tab Nhật ký) lẫn console.log (tab Nhật ký thực thi). */
+function logLine_(s) {
+  try { Logger.log(s); } catch (e1) { /* bỏ qua */ }
+  try { console.log(s); } catch (e2) { /* bỏ qua */ }
+}
+
 function newId_() { return Utilities.getUuid(); }
 
 function pad2_(n) { return n < 10 ? '0' + n : String(n); }
@@ -221,11 +227,14 @@ function setup(tenantArg) {
     try {
       SpreadsheetApp.openById(existingId);
       var cfg0 = getConfigMap_();
-      Logger.log('=== PCCC_Database đã tồn tại — KHÔNG tạo lại, không ghi đè dữ liệu ===');
-      Logger.log('TENANT_ID: ' + (cfg0.tenant_id || ''));
-      Logger.log('SPREADSHEET_ID: ' + existingId);
-      Logger.log('DRIVE_FOLDER_ID: ' + (cfg0.drive_folder_id || props.getProperty('PCCC_FOLDER_ID') || ''));
-      Logger.log('Nếu chưa kích hoạt Owner, hãy xoá thư mục PCCC_System_* cũ và Script Properties (PCCC_SPREADSHEET_ID) rồi chạy lại setup() để nhận SETUP_CODE mới.');
+      logLine_('=== PCCC_Database đã tồn tại — KHÔNG tạo lại, không ghi đè dữ liệu ===');
+      logLine_('TENANT_ID: ' + (cfg0.tenant_id || ''));
+      logLine_('SPREADSHEET_ID: ' + existingId);
+      logLine_('DRIVE_FOLDER_ID: ' + (cfg0.drive_folder_id || props.getProperty('PCCC_FOLDER_ID') || ''));
+      logLine_('SETUP_CODE: ' + (props.getProperty('PCCC_SETUP_CODE_PLAIN') || '(không còn — chỉ dùng 1 lần khi kích hoạt Owner)'));
+      logLine_('PIN_QUẢN_TRỊ_MẶC_ĐỊNH: ' + (props.getProperty('PCCC_ADMIN_PIN_PLAIN') || '(không còn — PIN đã đổi)'));
+      logLine_('ĐÃ KÍCH HOẠT OWNER: ' + (cfg0.owner_activated_at ? 'RỒI' : 'CHƯA'));
+      logLine_('Nếu chưa kích hoạt Owner và không thấy SETUP_CODE, hãy xoá thư mục PCCC_System_* cũ trên Drive, xoá Script Property PCCC_SPREADSHEET_ID (Project Settings → Script properties) rồi chạy lại setup() để nhận SETUP_CODE mới.');
       return { tenant_id: cfg0.tenant_id || '', spreadsheet_id: existingId, existed: true };
     } catch (eOpen) {
       // Spreadsheet cũ không còn -> tạo mới
@@ -266,6 +275,9 @@ function setup(tenantArg) {
   var adminPin = randomDigits_(6);
   var pinSalt = randomHex_(32);
   var codeSalt = randomHex_(32);
+  // Lưu tạm dạng chữ để Owner xem lại bằng showSetupInfo() nếu lỡ mất log (xoá khi kích hoạt / đổi PIN)
+  props.setProperty('PCCC_SETUP_CODE_PLAIN', setupCode);
+  props.setProperty('PCCC_ADMIN_PIN_PLAIN', adminPin);
   var now = nowIso_();
   var dutyPositions = JSON.stringify([
     { code: 'DKTT', name: 'Điều khiển trung tâm', sub_zones: [{ code: 'DKTT', name: 'ĐKTT' }] },
@@ -307,19 +319,39 @@ function setup(tenantArg) {
       ScriptApp.newTrigger('weeklyBackup').timeBased().everyWeeks(1).onDay(ScriptApp.DayOfWeek.MONDAY).atHour(2).create();
     }
   } catch (eTrig) {
-    Logger.log('Không tạo được trigger tự động (vẫn có thể sao lưu tay trong app): ' + eTrig);
+    logLine_('Không tạo được trigger tự động (vẫn có thể sao lưu tay trong app): ' + eTrig);
   }
 
-  Logger.log('======================================================');
-  Logger.log(' KHỞI TẠO PCCC_Database THÀNH CÔNG');
-  Logger.log(' TENANT_ID            : ' + tenantId);
-  Logger.log(' SETUP_CODE           : ' + setupCode + '   (dùng 1 lần để kích hoạt Owner trong app)');
-  Logger.log(' PIN_QUẢN_TRỊ_MẶC_ĐỊNH : ' + adminPin + '   (Owner đổi ngay trong app)');
-  Logger.log(' SPREADSHEET_ID       : ' + ss.getId());
-  Logger.log(' DRIVE_FOLDER_ID      : ' + root.getId());
-  Logger.log(' TIẾP THEO: Deploy -> New deployment -> Web app -> Execute as: Me -> Who has access: Anyone -> copy URL');
-  Logger.log('======================================================');
+  logLine_('======================================================');
+  logLine_(' KHỞI TẠO PCCC_Database THÀNH CÔNG');
+  logLine_(' TENANT_ID            : ' + tenantId);
+  logLine_(' SETUP_CODE           : ' + setupCode + '   (dùng 1 lần để kích hoạt Owner trong app)');
+  logLine_(' PIN_QUẢN_TRỊ_MẶC_ĐỊNH : ' + adminPin + '   (Owner đổi ngay trong app)');
+  logLine_(' SPREADSHEET_ID       : ' + ss.getId());
+  logLine_(' DRIVE_FOLDER_ID      : ' + root.getId());
+  logLine_(' TIẾP THEO: Deploy -> New deployment -> Web app -> Execute as: Me -> Who has access: Anyone -> copy URL');
+  logLine_(' Mất log? Chạy lại hàm showSetupInfo() để xem lại TENANT_ID / SETUP_CODE / PIN.');
+  logLine_('======================================================');
   return { tenant_id: tenantId, spreadsheet_id: ss.getId(), folder_id: root.getId(), existed: false };
+}
+
+/** Chạy tay trong trình soạn Apps Script để xem lại thông tin cài đặt (kể cả SETUP_CODE / PIN còn hiệu lực). */
+function showSetupInfo() {
+  var props = PropertiesService.getScriptProperties();
+  if (!props.getProperty('PCCC_SPREADSHEET_ID')) {
+    logLine_('Chưa chạy setup(): chưa có PCCC_SPREADSHEET_ID. Hãy chọn đúng hàm "setup" ở ô chọn hàm cạnh nút Run rồi bấm Run.');
+    return null;
+  }
+  var cfg = getConfigMap_();
+  logLine_('================ THÔNG TIN CÀI ĐẶT PCCC ================');
+  logLine_('TENANT_ID            : ' + (cfg.tenant_id || ''));
+  logLine_('SPREADSHEET_ID       : ' + props.getProperty('PCCC_SPREADSHEET_ID'));
+  logLine_('DRIVE_FOLDER_ID      : ' + (cfg.drive_folder_id || props.getProperty('PCCC_FOLDER_ID') || ''));
+  logLine_('ĐÃ KÍCH HOẠT OWNER   : ' + (cfg.owner_activated_at ? 'RỒI (' + cfg.owner_activated_at + ')' : 'CHƯA'));
+  logLine_('SETUP_CODE           : ' + (props.getProperty('PCCC_SETUP_CODE_PLAIN') || '(không còn — chỉ dùng 1 lần khi kích hoạt Owner)'));
+  logLine_('PIN_QUẢN_TRỊ_MẶC_ĐỊNH : ' + (props.getProperty('PCCC_ADMIN_PIN_PLAIN') || '(không còn — PIN đã đổi)'));
+  logLine_('========================================================');
+  return { tenant_id: cfg.tenant_id || '', owner_activated: !!cfg.owner_activated_at };
 }
 
 function onOpen() {

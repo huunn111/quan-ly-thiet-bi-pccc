@@ -276,6 +276,9 @@ function updateConfig_(payload, ctx) {
     if (!keys.length && !changes.admin_pin) fail_('VALIDATION', 'Không có thay đổi nào.');
     updates.updated_at = nowIso_();
     setConfigValues_(updates);
+    if (payload.new_admin_pin !== undefined && str_(payload.new_admin_pin) !== '') {
+      try { PropertiesService.getScriptProperties().deleteProperty('PCCC_ADMIN_PIN_PLAIN'); } catch (eSp) { /* bỏ qua */ }
+    }
     audit_('CONFIG', cfg.tenant_id || 'CONFIG', 'UPDATE_CONFIG', ctx.user, str_(payload.reason) || 'Cập nhật cấu hình công trình', changes, cfg.tenant_id);
     return { config: getPublicConfig_() };
   });

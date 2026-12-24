@@ -33,8 +33,9 @@ const header = `/**
  * CÀI ĐẶT (khoảng 2 phút, không cần tạo nhiều file):
  * 1. Mở https://script.google.com → New project → đặt tên tùy ý.
  * 2. Xoá toàn bộ nội dung mặc định trong Code.gs, dán TOÀN BỘ nội dung file này vào, Ctrl+S.
- * 3. Chọn hàm "setup" ở thanh trên → Run → Allow (cấp quyền) → mở Execution log, ghi lại:
- *    TENANT_ID, SETUP_CODE, PIN_QUẢN_TRỊ_MẶC_ĐỊNH.
+ * 3. Chọn đúng hàm "setup" ở ô chọn hàm cạnh nút Run (KHÔNG chạy myFunction mẫu; nên xoá hàm mẫu đi)
+ *    → Run → Allow (cấp quyền) → xem kết quả ở tab "Nhật ký thực thi" (hoặc tab "Nhật ký"), ghi lại:
+ *    TENANT_ID, SETUP_CODE, PIN_QUẢN_TRỊ_MẶC_ĐỊNH. Lỡ mất log: chọn hàm "showSetupInfo" → Run để xem lại.
  * 4. Deploy → New deployment → Web app → Execute as: Me → Who has access: Anyone → Deploy → copy Web app URL.
  * 5. Mở app → Kết nối Công trình → Thiết lập Công trình mới → dán URL → Kiểm tra kết nối.
  *

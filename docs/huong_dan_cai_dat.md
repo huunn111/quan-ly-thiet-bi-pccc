@@ -17,7 +17,7 @@ Phần mềm gồm 3 phần, tất cả dữ liệu lưu trên **Google Drive** 
 1. Mở app → **Kết nối Công trình → Thiết lập Công trình mới (Owner)** → mở mục **"Hướng dẫn tạo máy chủ Google"**.
 2. Bấm **Sao chép mã máy chủ** (toàn bộ backend đã gộp sẵn trong 1 file — cũng có thể mở `backend/PCCC_Backend.gs` để copy).
 3. Bấm **Mở script.google.com** → **New project** → xoá nội dung mặc định của `Code.gs` → dán mã → **Save**.
-4. Chọn hàm **`setup`** → **Run** → **Allow** → mở **Execution log**, ghi lại `TENANT_ID`, `SETUP_CODE`, `PIN_QUẢN_TRỊ_MẶC_ĐỊNH`.
+4. Chọn đúng hàm **`setup`** ở ô chọn hàm cạnh nút **Run** (không chạy `myFunction` mẫu) → **Run** → **Allow** → xem ở tab **Nhật ký thực thi** (hoặc tab **Nhật ký**), ghi lại `TENANT_ID`, `SETUP_CODE`, `PIN_QUẢN_TRỊ_MẶC_ĐỊNH`. Nếu lỡ mất log: chọn hàm **`showSetupInfo`** → **Run** để xem lại.
 5. **Deploy → New deployment → Web app** (Execute as: **Me**, Who has access: **Anyone**) → copy URL → dán vào ô URL trong app → **Kiểm tra kết nối (ping)**.
 
 > Mỗi lần sửa backend: chạy `npm run bundle:backend` ở thư mục gốc để sinh lại `backend/PCCC_Backend.gs` và `app/src/data/backendBundle.ts`.
