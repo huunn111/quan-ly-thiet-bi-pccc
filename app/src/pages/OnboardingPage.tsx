@@ -185,7 +185,7 @@ export default function OnboardingPage() {
             <h2 className="font-bold text-pccc-ink">QR Kết nối Công trình</h2>
             <p className="mb-3 text-xs text-slate-600">Co-Admin và NVVH quét QR này (hoặc mở link) để thêm công trình vào app và đăng nhập bằng tài khoản do Owner cấp.</p>
             <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
-              <div className="rounded-xl border border-pccc-line bg-white p-2"><QrImage text={connectUrl} size={190} /></div>
+              <div className="rounded-lg border border-pccc-line bg-white p-2"><QrImage text={connectUrl} size={250} /></div>
               <div className="min-w-0 flex-1 space-y-2">
                 <div>
                   <label className="label" htmlFor="ob-base">Địa chỉ web app (dùng trong QR tem thiết bị)</label>

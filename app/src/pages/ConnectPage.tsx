@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useApp } from '../state/AppContext';
+import { useApp, hasValidAuthFor } from '../state/AppContext';
 import { callApi, errorMessage } from '../lib/api';
 import { parseQrText, readDParamFromLocation } from '../lib/qr';
 import { currentAppBase, isLocalhostBase, formatDateTime } from '../lib/utils';
@@ -72,7 +72,7 @@ export default function ConnectPage() {
       });
       switchWorkspace(ws.workspace_id);
       hapticTap();
-      nav('/login');
+      nav(hasValidAuthFor(ws.workspace_id) ? '/' : '/login', { replace: true });
     } catch (e) {
       setError(`Không kết nối được: ${errorMessage(e)}`);
     } finally {
@@ -150,7 +150,7 @@ export default function ConnectPage() {
   return (
     <AppShell title="Kết nối Công trình" subtitle="Chọn công trình đã lưu hoặc thiết lập công trình mới">
       {dParamLoading ? <LoadingBlock label="Đang kết nối công trình từ QR…" /> : null}
-      {error ? <Alert className="mb-3">{error}</Alert> : null}
+      {error && panel !== 'connect' ? <Alert className="mb-3">{error}</Alert> : null}
       {info ? <Alert tone="success" className="mb-3">{info}</Alert> : null}
 
       {panel === 'none' ? (
@@ -177,7 +177,7 @@ export default function ConnectPage() {
                         <div className="truncate text-[11px] text-slate-500">{w.api_url}</div>
                       </div>
                       <div className="flex shrink-0 flex-col gap-1">
-                        <button type="button" className="btn-ghost min-h-[44px] px-3 text-sm" onClick={() => { switchWorkspace(w.workspace_id); nav('/login'); }}>Mở</button>
+                        <button type="button" className="btn-ghost min-h-[44px] px-3 text-sm" onClick={() => { switchWorkspace(w.workspace_id); nav(hasValidAuthFor(w.workspace_id) ? '/' : '/login', { replace: true }); }}>Mở</button>
                         <button type="button" className="tap min-h-[44px] px-3 text-xs text-pccc-redDark" onClick={() => { if (confirm(`Xoá công trình "${w.org_name || w.tenant_id}" khỏi thiết bị này? (Dữ liệu trên Google Drive không bị ảnh hưởng)`)) removeWorkspace(w.workspace_id); }}>Xoá</button>
                       </div>
                     </div>
@@ -197,18 +197,33 @@ export default function ConnectPage() {
       {panel === 'connect' ? (
         <div className="panel p-3">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-bold text-pccc-ink">Quét QR / Dán link kết nối</h2>
-            <button type="button" className="tap min-h-[44px] px-2 text-sm text-slate-600" onClick={() => { setPanel('none'); setScanning(false); }}>Đóng</button>
+            <h2 className="font-bold text-pccc-ink">Quét QR Kết nối Công trình</h2>
+            <button type="button" className="tap min-h-[44px] px-2 text-sm text-slate-600" onClick={() => { setPanel('none'); setScanning(false); setError(''); }}>Đóng</button>
           </div>
+          {error ? <Alert className="mb-3">{error}</Alert> : null}
           {scanning ? (
-            <QrScanner
-              hint="Đưa mã QR Kết nối Công trình vào khung hình"
-              onDecode={(text) => { setScanning(false); connectWith(text); }}
-            />
+            <div className="relative">
+              <QrScanner
+                hint="Đưa mã QR Kết nối Công trình (do Chủ công trình chia sẻ) vào khung hình — mã đúng sẽ tự kết nối"
+                onDecode={(text) => {
+                  const parsed = parseQrText(text);
+                  if (!parsed || parsed.type !== 'connect' || !parsed.api_url) {
+                    setError(parsed && parsed.type === 'card'
+                      ? 'Đây là QR tem thiết bị, không phải QR Kết nối Công trình. Hãy nhờ Chủ công trình (Owner) chia sẻ mã QR Kết nối.'
+                      : 'Mã QR không hợp lệ. Hãy quét mã QR Kết nối Công trình do Chủ công trình (Owner) chia sẻ, hoặc dán liên kết bên dưới.');
+                    return;
+                  }
+                  setError('');
+                  setScanning(false);
+                  connectWith(text);
+                }}
+              />
+              {busy ? <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-white/70"><Spinner className="text-pccc-red" /></div> : null}
+            </div>
           ) : (
-            <button type="button" className="btn-ghost mb-3 w-full" onClick={() => setScanning(true)}>Mở lại camera quét QR</button>
+            <button type="button" className="btn-ghost mb-3 w-full" onClick={() => { setError(''); setScanning(true); }}>{busy ? 'Đang kết nối…' : 'Mở lại camera quét QR'}</button>
           )}
-          <label className="label mt-3" htmlFor="paste-connect">Hoặc dán link kết nối / URL Web App</label>
+          <label className="label mt-3" htmlFor="paste-connect">Hoặc dán liên kết kết nối / URL Web App (kết thúc bằng /exec)</label>
           <textarea id="paste-connect" className="field min-h-[84px] font-mono text-xs" value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="https://...github.io/.../#/connect?d=... hoặc https://script.google.com/macros/s/.../exec" />
           <button type="button" className="btn-primary mt-2 w-full" disabled={busy || !paste.trim()} onClick={() => connectWith(paste)}>
             {busy ? <Spinner /> : null} Kết nối

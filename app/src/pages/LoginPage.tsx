@@ -129,9 +129,8 @@ export default function LoginPage() {
   const finishLogin = (res: LoginResult) => {
     setAuthFor(current, { token: res.token, user: res.user, expires_at: res.expires_at } as AuthState);
     setAnimating(false);
-    const onboarded = localStorage.getItem(`pccc_onboarded_${current.workspace_id}`) === '1';
-    if (res.user.role === 'OWNER_ADMIN' && !onboarded) nav('/onboarding', { replace: true });
-    else nav('/', { replace: true });
+    // Vào thẳng ứng dụng; thiết lập ban đầu (Onboarding) chỉ mở khi người dùng tự chọn
+    nav('/', { replace: true });
   };
 
   const doLogin = async () => {

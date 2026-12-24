@@ -253,4 +253,16 @@ export function isOwner(role?: string): boolean {
   return role === 'OWNER_ADMIN';
 }
 
+/** Có phiên đăng nhập còn hiệu lực đã lưu trên thiết bị cho công trình này không */
+export function hasValidAuthFor(workspaceId: string): boolean {
+  try {
+    const raw = localStorage.getItem(`pccc_auth_${workspaceId}`);
+    if (!raw) return false;
+    const a = JSON.parse(raw) as { token?: string; expires_at?: string };
+    return !!a.token && !!a.expires_at && new Date(a.expires_at).getTime() > Date.now();
+  } catch {
+    return false;
+  }
+}
+
 export { isNetworkError };

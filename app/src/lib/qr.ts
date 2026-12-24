@@ -26,10 +26,11 @@ function baseWithSlash(appBase: string): string {
   return appBase.endsWith('/') ? appBase : appBase + '/';
 }
 
-/** QR Kết nối Công trình: https://<app-domain>/#/connect?d=Base64URL(JSON{api_url, tenant_id, org_name}) */
+/** QR Kết nối Công trình: https://<app-domain>/#/connect?d=Base64URL(JSON{a, t, u}) — khóa ngắn để QR thưa, dễ quét.
+ *  Tên đơn vị lấy từ ping; vẫn đọc được định dạng cũ {api_url, tenant_id, org_name, app_url}. */
 export function buildConnectUrl(appBase: string, p: ConnectPayload): string {
   const base = baseWithSlash(appBase);
-  return `${base}#/connect?d=${b64urlEncode({ api_url: p.api_url, tenant_id: p.tenant_id, org_name: p.org_name || '', app_url: base })}`;
+  return `${base}#/connect?d=${b64urlEncode({ a: p.api_url, t: p.tenant_id, u: base })}`;
 }
 
 /** QR tem thiết bị (Thẻ theo dõi điện tử công khai): https://<app-domain>/#/card?d=Base64URL(JSON{api_url, tenant_id, qr_code_id}) */
@@ -61,21 +62,25 @@ export function parseQrText(raw: string): ParsedQr | null {
   if (m) {
     const obj = b64urlDecode<Record<string, unknown>>(m[1]);
     if (obj && typeof obj === 'object') {
-      if (obj.qr_code_id && obj.api_url) {
+      const apiUrl = obj.api_url ?? obj.a;
+      const qrCodeId = obj.qr_code_id ?? obj.q;
+      const tenantId = obj.tenant_id ?? obj.t ?? '';
+      const appUrl = obj.app_url ?? obj.u;
+      if (apiUrl && qrCodeId) {
         return {
           type: 'card',
-          api_url: String(obj.api_url),
-          tenant_id: String(obj.tenant_id || ''),
-          qr_code_id: String(obj.qr_code_id).toUpperCase(),
+          api_url: String(apiUrl),
+          tenant_id: String(tenantId),
+          qr_code_id: String(qrCodeId).toUpperCase(),
         };
       }
-      if (obj.api_url) {
+      if (apiUrl) {
         return {
           type: 'connect',
-          api_url: String(obj.api_url),
-          tenant_id: String(obj.tenant_id || ''),
-          org_name: String(obj.org_name || ''),
-          app_url: obj.app_url ? String(obj.app_url) : undefined,
+          api_url: String(apiUrl),
+          tenant_id: String(tenantId),
+          org_name: String(obj.org_name ?? obj.o ?? ''),
+          app_url: appUrl ? String(appUrl) : undefined,
         };
       }
     }
