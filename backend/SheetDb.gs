@@ -38,6 +38,24 @@ function cellOut_(v) {
   return v;
 }
 
+/** Chuẩn hoá giá trị tháng (yyyy-MM): chấp nhận Date (Google Sheets tự đổi "2026-12" thành ngày 1/12), ISO hoặc chuỗi. */
+function monthKey_(v) {
+  if (v === null || v === undefined || v === '') return '';
+  if (v instanceof Date) {
+    if (isNaN(v.getTime())) return '';
+    return Utilities.formatDate(v, TZ, 'yyyy-MM');
+  }
+  var s = String(v).trim();
+  var m = /^(\d{4})-(\d{2})/.exec(s);
+  if (m && s.length <= 10) return m[1] + '-' + m[2];
+  if (m) {
+    var d = new Date(s);
+    if (!isNaN(d.getTime())) return Utilities.formatDate(d, TZ, 'yyyy-MM');
+    return m[1] + '-' + m[2];
+  }
+  return s;
+}
+
 function rowFromObject_(headers, obj) {
   var row = [];
   for (var i = 0; i < headers.length; i++) {
@@ -63,6 +81,8 @@ function readTable_(name) {
     if (empty) continue;
     var obj = { _row: r + 1 };
     for (var k = 0; k < headers.length; k++) obj[headers[k]] = row[k];
+    if (name === 'Inspections') obj.inspection_month = monthKey_(obj.inspection_month);
+    if (name === 'Devices') obj.last_inspection_month = monthKey_(obj.last_inspection_month);
     out.push(obj);
   }
   return out;

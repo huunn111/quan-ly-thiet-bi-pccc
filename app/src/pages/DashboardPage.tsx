@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useApp, canManage, isOwner } from '../state/AppContext';
+import { useApp, canManage } from '../state/AppContext';
 import { callWorkspace, errorMessage } from '../lib/api';
-import { vnMonth, formatPeriod, cn } from '../lib/utils';
+import { vnMonth, formatPeriod, formatPeriodLabel, cn } from '../lib/utils';
 import type { DashboardData, Device } from '../types';
 import { AppShell } from '../components/Layout';
 import { Alert, LoadingBlock, ResultBadge, StatusBadge } from '../components/ui';
@@ -98,7 +98,6 @@ export default function DashboardPage() {
   }, [devices, kpi, search]);
 
   const isCurrent = period === vnMonth();
-  const onboarded = current ? localStorage.getItem(`pccc_onboarded_${current.workspace_id}`) === '1' : true;
 
   const cards: Array<{ key: KpiKey; title: string; value: number; sub?: string; tone: string; icon: string }> = data
     ? [
@@ -112,17 +111,11 @@ export default function DashboardPage() {
 
   return (
     <AppShell title="Tổng quan kiểm tra" subtitle={`Kỳ kiểm tra: tháng ${formatPeriod(period)} (giờ Việt Nam)`}>
-      {isOwner(role) && !onboarded ? (
-        <Alert tone="warn" className="mb-3">
-          Công trình chưa hoàn tất thiết lập ban đầu.{' '}
-          <button type="button" className="font-bold underline" onClick={() => nav('/onboarding')}>Mở thiết lập ban đầu (Onboarding)</button>
-        </Alert>
-      ) : null}
       {error ? <Alert className="mb-3">{error}</Alert> : null}
 
       <div className="mb-3 flex items-center justify-between gap-2">
         <button type="button" className="btn-ghost min-h-[44px] px-3" onClick={() => setPeriod((p) => addMonths(p, -1))} aria-label="Kỳ trước">‹ Kỳ trước</button>
-        <div className="mono text-center text-sm font-bold text-pccc-ink">{formatPeriod(period)}</div>
+        <div className="text-center text-sm font-bold text-pccc-ink">{formatPeriodLabel(period)}</div>
         <button type="button" className="btn-ghost min-h-[44px] px-3" onClick={() => setPeriod((p) => addMonths(p, 1))} aria-label="Kỳ sau">Kỳ sau ›</button>
       </div>
       {!isCurrent ? (

@@ -107,6 +107,7 @@ export default function SettingsPage() {
                 <button type="button" className="btn-ghost" onClick={() => nav('/users')}>Quản lý nhân sự</button>
                 <button type="button" className="btn-ghost" onClick={() => nav('/config')}>Cấu hình hệ thống</button>
                 <button type="button" className="btn-ghost" onClick={() => nav('/migrate')}>Chuyển nhà lưu trữ (đổi tài khoản Google Drive)</button>
+                <button type="button" className="btn-ghost" onClick={() => nav('/onboarding')}>Thiết lập ban đầu (Onboarding)</button>
               </>
             ) : null}
           </div>

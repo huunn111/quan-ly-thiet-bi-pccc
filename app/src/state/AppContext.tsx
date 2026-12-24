@@ -37,7 +37,7 @@ interface AppContextValue {
   refreshMe: () => Promise<void>;
   logout: () => Promise<void>;
   refreshSync: () => Promise<void>;
-  runSync: () => Promise<void>;
+  runSync: (silent?: boolean) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -179,26 +179,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch { /* bỏ qua */ }
   }, []);
 
-  const runSync = useCallback(async () => {
+  // silent: đồng bộ nền (định kỳ) — không đổi trạng thái hiển thị để thanh "Đã đồng bộ" không nhấp nháy
+  const runSync = useCallback(async (silent = false) => {
     const ws = currentRef.current;
     const a = authRef.current;
     if (!ws || !a || syncingRef.current) return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     syncingRef.current = true;
-    setSync((s) => ({ ...s, syncing: true, lastError: '' }));
+    if (!silent) setSync((s) => ({ ...s, syncing: true, lastError: '' }));
     try {
       const res = await processQueue(ws, a.token);
       const c = await getQueueCounts(ws.workspace_id);
+      const nextLastError = res.errors > 0 ? 'Có bản ghi lỗi cần xử lý' : '';
       setSync((s) => ({
         ...s, ...c, syncing: false,
-        lastSyncAt: new Date().toISOString(),
-        lastError: res.errors > 0 ? 'Có bản ghi lỗi cần xử lý' : '',
+        lastSyncAt: silent ? s.lastSyncAt : new Date().toISOString(),
+        lastError: silent && !nextLastError ? s.lastError : nextLastError,
       }));
       if (res.submittedInspections > 0 || res.submittedReplacements > 0) {
         refreshMe().catch(() => undefined);
       }
     } catch (e) {
-      setSync((s) => ({ ...s, syncing: false, lastError: errorMessage(e) }));
+      if (!silent) setSync((s) => ({ ...s, syncing: false, lastError: errorMessage(e) }));
     } finally {
       syncingRef.current = false;
     }
@@ -215,7 +217,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Theo dõi mạng
   useEffect(() => {
-    const on = () => { setOnline(true); runSync(); };
+    const on = () => { setOnline(true); runSync(true); };
     const off = () => setOnline(false);
     window.addEventListener('online', on);
     window.addEventListener('offline', off);
@@ -226,9 +228,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!current || !auth) return;
     refreshMe().catch(() => undefined);
-    runSync().catch(() => undefined);
+    runSync(true).catch(() => undefined);
     const timer = window.setInterval(() => {
-      if (navigator.onLine) runSync().catch(() => undefined);
+      if (navigator.onLine) runSync(true).catch(() => undefined);
     }, 30000);
     return () => window.clearInterval(timer);
   }, [current?.workspace_id, auth?.token, refreshMe, runSync]);

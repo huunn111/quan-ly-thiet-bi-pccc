@@ -19,6 +19,7 @@
     "dexie": "latest",
     "html5-qrcode": "^2.3.8",
     "jspdf": "latest",
+    "jsqr": "^1.4.0",
     "qrcode": "latest",
     "react": "latest",
     "react-dom": "latest",

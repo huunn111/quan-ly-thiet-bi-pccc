@@ -76,11 +76,25 @@ export function vnMonth(date: Date | string = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit' }).format(d);
 }
 
-/** Kỳ nội bộ dạng YYYY-MM → hiển thị MM/YYYY */
+/** Kỳ (YYYY-MM, hoặc chuỗi ngày/ISO do Google Sheets tự đổi) → hiển thị MM/YYYY */
 export function formatPeriod(period?: string | null): string {
   if (!period) return '—';
-  const m = /^(\d{4})-(\d{2})$/.exec(period);
-  return m ? `${m[2]}/${m[1]}` : period;
+  const s = String(period).trim();
+  const m = /^(\d{4})-(\d{2})/.exec(s);
+  if (m && s.length <= 10) return `${m[2]}/${m[1]}`;
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) {
+    const ym = vnMonth(d);
+    const k = /^(\d{4})-(\d{2})$/.exec(ym);
+    if (k) return `${k[2]}/${k[1]}`;
+  }
+  return m ? `${m[2]}/${m[1]}` : s;
+}
+
+/** Nhãn cột "Kỳ": Tháng MM/YYYY */
+export function formatPeriodLabel(period?: string | null): string {
+  const v = formatPeriod(period);
+  return v === '—' ? v : `Tháng ${v}`;
 }
 
 /** Chu kỳ bảo dưỡng mặc định (tháng) — tham khảo QCVN 10:2025/BCA & TCVN 7435-2 (tùy chỉnh trong Cấu hình) */

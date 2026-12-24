@@ -89,11 +89,13 @@ function SyncBar() {
       <button
         type="button"
         onClick={() => (hasIssue || totalPending > 0 ? setOpen(true) : undefined)}
-        className={cn('mb-3 flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs font-semibold', tone)}
+        className={cn('mb-3 flex h-11 w-full items-center justify-between gap-2 overflow-hidden rounded-lg border px-3 text-left text-xs font-semibold', tone)}
         aria-live="polite"
       >
-        <span className="flex items-center gap-1.5"><span aria-hidden>{icon}</span>{label}</span>
-        {sync.syncing ? <Spinner className="h-4 w-4" /> : (hasIssue || totalPending > 0 ? <span className="underline">Chi tiết</span> : null)}
+        <span className="flex min-w-0 items-center gap-1.5"><span aria-hidden className="shrink-0">{icon}</span><span className="truncate">{label}</span></span>
+        <span className="flex w-14 shrink-0 justify-end">
+          {sync.syncing ? <Spinner className="h-4 w-4" /> : (hasIssue || totalPending > 0 ? <span className="underline">Chi tiết</span> : null)}
+        </span>
       </button>
 
       <Modal open={open} title="Hàng đợi đồng bộ" onClose={() => setOpen(false)}>

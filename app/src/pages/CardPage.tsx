@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { callApi, errorMessage } from '../lib/api';
-import { b64urlDecode, formatDate, formatDateTime, formatPeriod, daysUntil, cn } from '../lib/utils';
+import { b64urlDecode, formatDate, formatDateTime, formatPeriodLabel, daysUntil, cn } from '../lib/utils';
 import { readDParamFromLocation } from '../lib/qr';
 import type { PublicCardData } from '../types';
 import { Footer, LoadingBlock, ResultBadge, StatusBadge, InfoRow, Alert } from '../components/ui';
@@ -128,7 +128,7 @@ export default function CardPage() {
                     <tbody>
                       {card.inspections.map((r, i) => (
                         <tr key={i} className="border-b border-slate-100 align-top">
-                          <td className="mono py-2 pr-2 font-semibold">{formatPeriod(r.inspection_month)}</td>
+                          <td className="py-2 pr-2 font-semibold">{formatPeriodLabel(r.inspection_month)}</td>
                           <td className="py-2 pr-2">{formatDateTime(r.captured_at_device)}</td>
                           <td className="py-2 pr-2"><ResultBadge result={r.result} /></td>
                           <td className="py-2 pr-2">{r.inspector_name}</td>
