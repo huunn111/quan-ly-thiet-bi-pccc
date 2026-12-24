@@ -278,6 +278,7 @@ function updateConfig_(payload, ctx) {
     setConfigValues_(updates);
     if (payload.new_admin_pin !== undefined && str_(payload.new_admin_pin) !== '') {
       try { PropertiesService.getScriptProperties().deleteProperty('PCCC_ADMIN_PIN_PLAIN'); } catch (eSp) { /* bỏ qua */ }
+      try { writeSetupInfoFile_(cfg.drive_folder_id || PropertiesService.getScriptProperties().getProperty('PCCC_FOLDER_ID'), cfg.tenant_id || '', '', '', spreadsheetId_(), 'PIN đã được đổi lúc ' + nowIso_()); } catch (eFi) { /* bỏ qua */ }
     }
     audit_('CONFIG', cfg.tenant_id || 'CONFIG', 'UPDATE_CONFIG', ctx.user, str_(payload.reason) || 'Cập nhật cấu hình công trình', changes, cfg.tenant_id);
     return { config: getPublicConfig_() };

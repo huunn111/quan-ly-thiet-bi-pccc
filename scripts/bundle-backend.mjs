@@ -35,7 +35,8 @@ const header = `/**
  * 2. Xoá toàn bộ nội dung mặc định trong Code.gs, dán TOÀN BỘ nội dung file này vào, Ctrl+S.
  * 3. Chọn đúng hàm "setup" ở ô chọn hàm cạnh nút Run (KHÔNG chạy myFunction mẫu; nên xoá hàm mẫu đi)
  *    → Run → Allow (cấp quyền) → xem kết quả ở tab "Nhật ký thực thi" (hoặc tab "Nhật ký"), ghi lại:
- *    TENANT_ID, SETUP_CODE, PIN_QUẢN_TRỊ_MẶC_ĐỊNH. Lỡ mất log: chọn hàm "showSetupInfo" → Run để xem lại.
+ *    TENANT_ID, SETUP_CODE, PIN_QUẢN_TRỊ_MẶC_ĐỊNH. Lỡ mất log: chạy hàm "showSetupInfo", hoặc mở Google Drive →
+ *    thư mục PCCC_System_* → file THONG_TIN_CAI_DAT.txt (setup tự ghi file này).
  * 4. Deploy → New deployment → Web app → Execute as: Me → Who has access: Anyone → Deploy → copy Web app URL.
  * 5. Mở app → Kết nối Công trình → Thiết lập Công trình mới → dán URL → Kiểm tra kết nối.
  *

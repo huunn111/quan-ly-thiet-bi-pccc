@@ -6,7 +6,8 @@
  * 2. Xoá toàn bộ nội dung mặc định trong Code.gs, dán TOÀN BỘ nội dung file này vào, Ctrl+S.
  * 3. Chọn đúng hàm "setup" ở ô chọn hàm cạnh nút Run (KHÔNG chạy myFunction mẫu; nên xoá hàm mẫu đi)
  *    → Run → Allow (cấp quyền) → xem kết quả ở tab "Nhật ký thực thi" (hoặc tab "Nhật ký"), ghi lại:
- *    TENANT_ID, SETUP_CODE, PIN_QUẢN_TRỊ_MẶC_ĐỊNH. Lỡ mất log: chọn hàm "showSetupInfo" → Run để xem lại.
+ *    TENANT_ID, SETUP_CODE, PIN_QUẢN_TRỊ_MẶC_ĐỊNH. Lỡ mất log: chạy hàm "showSetupInfo", hoặc mở Google Drive →
+ *    thư mục PCCC_System_* → file THONG_TIN_CAI_DAT.txt (setup tự ghi file này).
  * 4. Deploy → New deployment → Web app → Execute as: Me → Who has access: Anyone → Deploy → copy Web app URL.
  * 5. Mở app → Kết nối Công trình → Thiết lập Công trình mới → dán URL → Kiểm tra kết nối.
  *
@@ -103,6 +104,50 @@ function fail_(code, message) { throw new ApiError(code, message); }
 function logLine_(s) {
   try { Logger.log(s); } catch (e1) { /* bỏ qua */ }
   try { console.log(s); } catch (e2) { /* bỏ qua */ }
+}
+
+/**
+ * Ghi/ghi đè file THONG_TIN_CAI_DAT.txt trong thư mục PCCC_System_* trên Drive
+ * để Owner đọc được TENANT_ID / SETUP_CODE / PIN mà không phụ thuộc vào tab log.
+ */
+function writeSetupInfoFile_(folderId, tenantId, setupCode, adminPin, ssId, note) {
+  try {
+    if (!folderId) return null;
+    var folder = DriveApp.getFolderById(folderId);
+    var props = PropertiesService.getScriptProperties();
+    var lines = [
+      'THÔNG TIN CÀI ĐẶT HỆ THỐNG PCCC',
+      'Cập nhật lúc: ' + nowIso_(),
+      '',
+      'TENANT_ID            : ' + (tenantId || ''),
+      'SPREADSHEET_ID       : ' + (ssId || ''),
+      'DRIVE_FOLDER_ID      : ' + folderId,
+      '',
+      'SETUP_CODE           : ' + (setupCode || '(không còn — chỉ dùng 1 lần khi kích hoạt Owner)'),
+      'PIN_QUẢN_TRỊ_MẶC_ĐỊNH : ' + (adminPin || '(không còn — PIN đã đổi)'),
+      '',
+      'TIẾP THEO:',
+      '1. Deploy -> New deployment -> Web app -> Execute as: Me -> Who has access: Anyone -> copy URL (/exec).',
+      '2. Mở app -> Kết nối Công trình -> Thiết lập Công trình mới -> dán URL -> Kiểm tra kết nối (ping).',
+      '3. Nhập SETUP_CODE, tạo tài khoản Owner + PIN mới -> Onboarding.',
+      '4. Đổi PIN ngay trong app (Cấu hình hệ thống -> Admin PIN).'
+    ];
+    if (note) lines.push('', note);
+    var content = lines.join('\n');
+    var fileId = props.getProperty('PCCC_SETUP_INFO_FILE_ID');
+    var file = null;
+    if (fileId) { try { file = DriveApp.getFileById(fileId); } catch (e1) { file = null; } }
+    if (file) {
+      file.setContent(content);
+    } else {
+      file = folder.createFile('THONG_TIN_CAI_DAT.txt', content, MimeType.PLAIN_TEXT);
+      props.setProperty('PCCC_SETUP_INFO_FILE_ID', file.getId());
+    }
+    return file;
+  } catch (e) {
+    Logger.log('writeSetupInfoFile_ lỗi: ' + e);
+    return null;
+  }
 }
 
 function newId_() { return Utilities.getUuid(); }
@@ -317,6 +362,8 @@ function setup(tenantArg) {
       logLine_('SETUP_CODE: ' + (props.getProperty('PCCC_SETUP_CODE_PLAIN') || '(không còn — chỉ dùng 1 lần khi kích hoạt Owner)'));
       logLine_('PIN_QUẢN_TRỊ_MẶC_ĐỊNH: ' + (props.getProperty('PCCC_ADMIN_PIN_PLAIN') || '(không còn — PIN đã đổi)'));
       logLine_('ĐÃ KÍCH HOẠT OWNER: ' + (cfg0.owner_activated_at ? 'RỒI' : 'CHƯA'));
+      writeSetupInfoFile_(cfg0.drive_folder_id || props.getProperty('PCCC_FOLDER_ID'), cfg0.tenant_id || '', props.getProperty('PCCC_SETUP_CODE_PLAIN'), props.getProperty('PCCC_ADMIN_PIN_PLAIN'), existingId, cfg0.owner_activated_at ? 'Owner đã kích hoạt lúc ' + cfg0.owner_activated_at : '');
+      logLine_('Đã ghi/cập nhật file THONG_TIN_CAI_DAT.txt trong thư mục PCCC_System_' + (cfg0.tenant_id || '') + ' trên Google Drive.');
       logLine_('Nếu chưa kích hoạt Owner và không thấy SETUP_CODE, hãy xoá thư mục PCCC_System_* cũ trên Drive, xoá Script Property PCCC_SPREADSHEET_ID (Project Settings → Script properties) rồi chạy lại setup() để nhận SETUP_CODE mới.');
       return { tenant_id: cfg0.tenant_id || '', spreadsheet_id: existingId, existed: true };
     } catch (eOpen) {
@@ -413,8 +460,9 @@ function setup(tenantArg) {
   logLine_(' SPREADSHEET_ID       : ' + ss.getId());
   logLine_(' DRIVE_FOLDER_ID      : ' + root.getId());
   logLine_(' TIẾP THEO: Deploy -> New deployment -> Web app -> Execute as: Me -> Who has access: Anyone -> copy URL');
-  logLine_(' Mất log? Chạy lại hàm showSetupInfo() để xem lại TENANT_ID / SETUP_CODE / PIN.');
+  logLine_(' Mất log? Mở Google Drive -> thư mục PCCC_System_' + tenantId + ' -> file THONG_TIN_CAI_DAT.txt (hoặc chạy lại hàm showSetupInfo).');
   logLine_('======================================================');
+  writeSetupInfoFile_(root.getId(), tenantId, setupCode, adminPin, ss.getId(), '');
   return { tenant_id: tenantId, spreadsheet_id: ss.getId(), folder_id: root.getId(), existed: false };
 }
 
@@ -433,6 +481,8 @@ function showSetupInfo() {
   logLine_('ĐÃ KÍCH HOẠT OWNER   : ' + (cfg.owner_activated_at ? 'RỒI (' + cfg.owner_activated_at + ')' : 'CHƯA'));
   logLine_('SETUP_CODE           : ' + (props.getProperty('PCCC_SETUP_CODE_PLAIN') || '(không còn — chỉ dùng 1 lần khi kích hoạt Owner)'));
   logLine_('PIN_QUẢN_TRỊ_MẶC_ĐỊNH : ' + (props.getProperty('PCCC_ADMIN_PIN_PLAIN') || '(không còn — PIN đã đổi)'));
+  writeSetupInfoFile_(cfg.drive_folder_id || props.getProperty('PCCC_FOLDER_ID'), cfg.tenant_id || '', props.getProperty('PCCC_SETUP_CODE_PLAIN'), props.getProperty('PCCC_ADMIN_PIN_PLAIN'), props.getProperty('PCCC_SPREADSHEET_ID'), cfg.owner_activated_at ? 'Owner đã kích hoạt lúc ' + cfg.owner_activated_at : '');
+  logLine_('Đã ghi/cập nhật file THONG_TIN_CAI_DAT.txt trong thư mục PCCC_System_' + (cfg.tenant_id || '') + ' trên Google Drive.');
   logLine_('========================================================');
   return { tenant_id: cfg.tenant_id || '', owner_activated: !!cfg.owner_activated_at };
 }
@@ -888,6 +938,7 @@ function activateOwner_(payload) {
       var sp = PropertiesService.getScriptProperties();
       sp.deleteProperty('PCCC_SETUP_CODE_PLAIN');
       sp.setProperty('PCCC_ADMIN_PIN_PLAIN', newPin); // xem lại được bằng showSetupInfo() cho tới khi đổi PIN
+      writeSetupInfoFile_(cfg.drive_folder_id || sp.getProperty('PCCC_FOLDER_ID'), cfg.tenant_id || '', '', newPin, spreadsheetId_(), 'Owner đã kích hoạt lúc ' + now);
     } catch (eSp) { /* bỏ qua */ }
     audit_('USER', user.id, 'ACTIVATE_OWNER', user, 'Kích hoạt Owner bằng SETUP_CODE', null, cfg.tenant_id);
 
@@ -1262,6 +1313,7 @@ function updateConfig_(payload, ctx) {
     setConfigValues_(updates);
     if (payload.new_admin_pin !== undefined && str_(payload.new_admin_pin) !== '') {
       try { PropertiesService.getScriptProperties().deleteProperty('PCCC_ADMIN_PIN_PLAIN'); } catch (eSp) { /* bỏ qua */ }
+      try { writeSetupInfoFile_(cfg.drive_folder_id || PropertiesService.getScriptProperties().getProperty('PCCC_FOLDER_ID'), cfg.tenant_id || '', '', '', spreadsheetId_(), 'PIN đã được đổi lúc ' + nowIso_()); } catch (eFi) { /* bỏ qua */ }
     }
     audit_('CONFIG', cfg.tenant_id || 'CONFIG', 'UPDATE_CONFIG', ctx.user, str_(payload.reason) || 'Cập nhật cấu hình công trình', changes, cfg.tenant_id);
     return { config: getPublicConfig_() };
