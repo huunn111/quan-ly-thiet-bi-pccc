@@ -3,9 +3,9 @@
  *
  * CÀI ĐẶT (khoảng 2 phút, không cần tạo nhiều file):
  * 1. Mở https://script.google.com → New project → đặt tên tùy ý.
- * 2. Xoá toàn bộ nội dung mặc định trong Code.gs, dán TOÀN BỘ nội dung file này vào, Ctrl+S.
- * 3. Chọn đúng hàm "setup" ở ô chọn hàm cạnh nút Run (KHÔNG chạy myFunction mẫu; nên xoá hàm mẫu đi)
- *    → Run → Allow (cấp quyền) → xem kết quả ở tab "Nhật ký thực thi" (hoặc tab "Nhật ký"), ghi lại:
+ * 2. Xoá toàn bộ nội dung mặc định trong Code.gs (Ctrl+A → Delete), dán TOÀN BỘ nội dung file này vào, Ctrl+S.
+ * 3. Bấm Run (hàm mặc định "myFunction" cũng đã được gán sẵn để chạy setup(); hoặc chọn "setup" ở ô chọn hàm)
+ *    → Allow (cấp quyền) → xem kết quả ở tab "Nhật ký thực thi" (hoặc tab "Nhật ký"), ghi lại:
  *    TENANT_ID, SETUP_CODE, PIN_QUẢN_TRỊ_MẶC_ĐỊNH. Lỡ mất log: chạy hàm "showSetupInfo", hoặc mở Google Drive →
  *    thư mục PCCC_System_* → file THONG_TIN_CAI_DAT.txt (setup tự ghi file này).
  * 4. Deploy → New deployment → Web app → Execute as: Me → Who has access: Anyone → Deploy → copy Web app URL.
@@ -3155,4 +3155,11 @@ function setForward_(payload, ctx) {
     audit_('CONFIG', 'FORWARD', url ? 'SET_FORWARD' : 'CLEAR_FORWARD', ctx.user, url ? ('Chuyển tiếp mọi yêu cầu tới ' + url) : 'Ngừng chuyển tiếp', null, cfg.tenant_id);
     return { forward_api_url: url };
   });
+}
+
+// ======================== Tương thích nút Run mặc định ========================
+// Ô chọn hàm mặc định của Apps Script là "myFunction" (hàm mẫu rỗng). Gán nó về setup()
+// để bấm Run là chạy setup() dù chưa kịp đổi ô chọn hàm. Đặt ở cuối file để thắng hàm mẫu cũ nếu còn sót.
+function myFunction() {
+  return setup();
 }
