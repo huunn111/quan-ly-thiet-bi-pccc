@@ -76,6 +76,30 @@ export function vnMonth(date: Date | string = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit' }).format(d);
 }
 
+/** Kỳ nội bộ dạng YYYY-MM → hiển thị MM/YYYY */
+export function formatPeriod(period?: string | null): string {
+  if (!period) return '—';
+  const m = /^(\d{4})-(\d{2})$/.exec(period);
+  return m ? `${m[2]}/${m[1]}` : period;
+}
+
+/** Chu kỳ bảo dưỡng mặc định (tháng) — tham khảo QCVN 10:2025/BCA & TCVN 7435-2 (tùy chỉnh trong Cấu hình) */
+export const DEFAULT_CYCLES: Record<string, number> = {
+  'bột': 12, 'CO2': 60, 'hộp cứu hỏa': 12, 'đèn EXIT': 12, 'chiếu sáng sự cố': 12, 'trang thiết bị cá nhân': 12,
+};
+
+/** Chọn chu kỳ bảo dưỡng (tháng) theo tên thiết bị / nhóm thiết bị */
+export function cycleMonthsFor(name: string, category: string, cycles?: Record<string, number> | null): number {
+  const c = { ...DEFAULT_CYCLES, ...(cycles || {}) };
+  if (/CO2/i.test(name)) return Number(c['CO2'] || 0);
+  if (/bột/i.test(name)) return Number(c['bột'] || 0);
+  if (category === 'HOP_CUU_HOA') return Number(c['hộp cứu hỏa'] || 0);
+  if (category === 'DEN_EXIT') return Number(c['đèn EXIT'] || 0);
+  if (category === 'CHIEU_SANG_SU_CO') return Number(c['chiếu sáng sự cố'] || 0);
+  if (category === 'TRANG_THIET_BI_CA_NHAN') return Number(c['trang thiết bị cá nhân'] || 0);
+  return 0;
+}
+
 export function todayVnYmd(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }

@@ -7,6 +7,7 @@ import { cn, dataUrlToBase64, formatDateTime, loadImageFile } from '../lib/utils
 import type { AuditLog, DutyPosition } from '../types';
 import { AppShell } from '../components/Layout';
 import { Alert, LoadingBlock, Modal, Spinner } from '../components/ui';
+import { PasswordField } from '../components/PasswordField';
 
 const RESET_PHRASE = 'XOA TOAN BO THIET BI';
 
@@ -23,6 +24,10 @@ export default function ConfigPage() {
   const [paperSign, setPaperSign] = useState(false);
   const [cycleBot, setCycleBot] = useState('12');
   const [cycleCo2, setCycleCo2] = useState('60');
+  const [cycleHch, setCycleHch] = useState('12');
+  const [cycleExit, setCycleExit] = useState('12');
+  const [cycleCssc, setCycleCssc] = useState('12');
+  const [cycleTtb, setCycleTtb] = useState('12');
   const [duties, setDuties] = useState<DutyPosition[]>([]);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -51,6 +56,10 @@ export default function ConfigPage() {
     setPaperSign(!!config.require_paper_card_sign);
     setCycleBot(String(config.recharge_cycle_months?.['bột'] ?? 12));
     setCycleCo2(String(config.recharge_cycle_months?.['CO2'] ?? 60));
+    setCycleHch(String(config.recharge_cycle_months?.['hộp cứu hỏa'] ?? 12));
+    setCycleExit(String(config.recharge_cycle_months?.['đèn EXIT'] ?? 12));
+    setCycleCssc(String(config.recharge_cycle_months?.['chiếu sáng sự cố'] ?? 12));
+    setCycleTtb(String(config.recharge_cycle_months?.['trang thiết bị cá nhân'] ?? 12));
     setDuties(JSON.parse(JSON.stringify(config.duty_positions || [])));
   }, [config]);
 
@@ -181,22 +190,41 @@ export default function ConfigPage() {
             <label className="label" htmlFor="cf-warn">Cảnh báo hạn trước (ngày)</label>
             <input id="cf-warn" type="number" min="1" max="365" className="field" value={warnDays} onChange={(e) => setWarnDays(e.target.value)} />
           </div>
-          <div>
-            <label className="label" htmlFor="cf-bot">Chu kỳ nạp sạc bình bột (tháng)</label>
+          <div className="sm:col-span-2">
+            <label className="label" htmlFor="cf-bot">Chu kỳ bảo dưỡng chuyên sâu và thử thủy lực vỏ bình bột (tháng)</label>
             <input id="cf-bot" type="number" min="1" className="field" value={cycleBot} onChange={(e) => setCycleBot(e.target.value)} />
           </div>
-          <div>
-            <label className="label" htmlFor="cf-co2">Chu kỳ nạp sạc bình CO2 (tháng)</label>
+          <div className="sm:col-span-2">
+            <label className="label" htmlFor="cf-co2">Chu kỳ bảo dưỡng chuyên sâu và thử thủy lực vỏ bình CO2 (tháng)</label>
             <input id="cf-co2" type="number" min="1" className="field" value={cycleCo2} onChange={(e) => setCycleCo2(e.target.value)} />
           </div>
         </div>
+        <div className="grid gap-3 sm:grid-cols-4">
+          <div>
+            <label className="label" htmlFor="cf-hch">Hộp / tủ chữa cháy (tháng)</label>
+            <input id="cf-hch" type="number" min="1" className="field" value={cycleHch} onChange={(e) => setCycleHch(e.target.value)} />
+          </div>
+          <div>
+            <label className="label" htmlFor="cf-exit">Đèn thoát hiểm EXIT (tháng)</label>
+            <input id="cf-exit" type="number" min="1" className="field" value={cycleExit} onChange={(e) => setCycleExit(e.target.value)} />
+          </div>
+          <div>
+            <label className="label" htmlFor="cf-cssc">Chiếu sáng sự cố (tháng)</label>
+            <input id="cf-cssc" type="number" min="1" className="field" value={cycleCssc} onChange={(e) => setCycleCssc(e.target.value)} />
+          </div>
+          <div>
+            <label className="label" htmlFor="cf-ttb">Trang thiết bị cá nhân (tháng)</label>
+            <input id="cf-ttb" type="number" min="1" className="field" value={cycleTtb} onChange={(e) => setCycleTtb(e.target.value)} />
+          </div>
+        </div>
+        <p className="text-xs text-slate-600">Tham khảo QCVN 10:2025/BCA: bình chữa cháy bảo dưỡng ít nhất 6 tháng/lần; thử thủy lực vỏ bình tối đa 5 năm/lần (TCVN 7435-2). Các chu kỳ trên dùng để gợi ý hạn sử dụng và có thể điều chỉnh theo quy định của đơn vị.</p>
         <label className="flex items-start gap-2 text-sm font-medium text-pccc-ink2">
           <input type="checkbox" className="mt-0.5 h-5 w-5" checked={paperSign} onChange={(e) => setPaperSign(e.target.checked)} />
           <span>Yêu cầu xác nhận đã ký thẻ giấy khi kiểm tra <span className="font-normal text-slate-600">(nếu bật, mỗi lượt kiểm tra phải tích "đã ký thẻ giấy")</span></span>
         </label>
         <button type="button" className="btn-primary w-full" disabled={busy === 'save'} onClick={() => patch({
           expiry_warning_days: Number(warnDays), require_paper_card_sign: paperSign,
-          recharge_cycle_months: { 'bột': Number(cycleBot) || 12, 'CO2': Number(cycleCo2) || 60 },
+          recharge_cycle_months: { 'bột': Number(cycleBot) || 12, 'CO2': Number(cycleCo2) || 60, 'hộp cứu hỏa': Number(cycleHch) || 12, 'đèn EXIT': Number(cycleExit) || 12, 'chiếu sáng sự cố': Number(cycleCssc) || 12, 'trang thiết bị cá nhân': Number(cycleTtb) || 12 },
         }, 'Đã lưu quy tắc nghiệp vụ.')}>{busy === 'save' ? <Spinner /> : null} Lưu quy tắc</button>
       </section>
 
@@ -247,12 +275,12 @@ export default function ConfigPage() {
 
       {/* 4. Admin PIN */}
       <section className="panel mb-3 space-y-3 p-3">
-        <h2 className="text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Admin PIN (6 chữ số)</h2>
+        <h2 className="text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Mã PIN quản trị (Admin PIN, 6 chữ số)</h2>
         <p className="text-xs text-slate-600">Dùng để sửa định danh gốc thiết bị và thực hiện Xóa toàn bộ danh sách thiết bị. Không chia sẻ PIN cho NVVH.</p>
         <div className="grid gap-3 sm:grid-cols-3">
-          <div><label className="label" htmlFor="pin-old">PIN hiện tại</label><input id="pin-old" type="password" inputMode="numeric" maxLength={6} className="field font-mono" value={pinOld} onChange={(e) => setPinOld(e.target.value.replace(/\D/g, ''))} autoComplete="off" /></div>
-          <div><label className="label" htmlFor="pin-new">PIN mới</label><input id="pin-new" type="password" inputMode="numeric" maxLength={6} className="field font-mono" value={pinNew} onChange={(e) => setPinNew(e.target.value.replace(/\D/g, ''))} autoComplete="off" /></div>
-          <div><label className="label" htmlFor="pin-new2">Nhập lại PIN mới</label><input id="pin-new2" type="password" inputMode="numeric" maxLength={6} className="field font-mono" value={pinNew2} onChange={(e) => setPinNew2(e.target.value.replace(/\D/g, ''))} autoComplete="off" /></div>
+          <div><label className="label" htmlFor="pin-old">PIN hiện tại</label><PasswordField id="pin-old" inputMode="numeric" maxLength={6} className="font-mono" value={pinOld} onChange={(e) => setPinOld(e.target.value.replace(/\D/g, ''))} autoComplete="off" /></div>
+          <div><label className="label" htmlFor="pin-new">PIN mới</label><PasswordField id="pin-new" inputMode="numeric" maxLength={6} className="font-mono" value={pinNew} onChange={(e) => setPinNew(e.target.value.replace(/\D/g, ''))} autoComplete="off" /></div>
+          <div><label className="label" htmlFor="pin-new2">Nhập lại PIN mới</label><PasswordField id="pin-new2" inputMode="numeric" maxLength={6} className="font-mono" value={pinNew2} onChange={(e) => setPinNew2(e.target.value.replace(/\D/g, ''))} autoComplete="off" /></div>
         </div>
         <button type="button" className="btn-dark w-full" disabled={busy === 'pin' || pinOld.length !== 6 || pinNew.length !== 6} onClick={changePin}>{busy === 'pin' ? <Spinner /> : null} Đổi Admin PIN</button>
       </section>
@@ -292,10 +320,10 @@ export default function ConfigPage() {
       <section className="mb-6 rounded-xl border-2 border-pccc-red bg-pccc-redSoft p-3">
         <h2 className="text-sm font-extrabold uppercase tracking-wide text-pccc-redDark">Vùng nguy hiểm</h2>
         <p className="mt-1 text-xs text-pccc-ink2">Xóa toàn bộ danh sách thiết bị, lượt kiểm tra, lượt thay mới và ảnh minh chứng. Tài khoản, cấu hình và nhật ký được giữ nguyên. Không thể hoàn tác.</p>
-        <button type="button" className="mt-2 tap w-full bg-pccc-red px-3 text-sm font-bold text-white hover:bg-pccc-redDark" onClick={() => { setError(''); setResetStep(1); setResetPhrase(''); setResetPin(''); setResetOpen(true); }}>Xóa Toàn Bộ Danh Sách Thiết Bị (KingOfAPI Reset)</button>
+        <button type="button" className="mt-2 tap w-full bg-pccc-red px-3 text-sm font-bold text-white hover:bg-pccc-redDark" onClick={() => { setError(''); setResetStep(1); setResetPhrase(''); setResetPin(''); setResetOpen(true); }}>Xóa toàn bộ danh sách thiết bị (Reset)</button>
       </section>
 
-      <Modal open={resetOpen} onClose={() => setResetOpen(false)} title="Xóa Toàn Bộ Danh Sách Thiết Bị (KingOfAPI Reset)" tone="danger">
+      <Modal open={resetOpen} onClose={() => setResetOpen(false)} title="Xóa toàn bộ danh sách thiết bị (Reset)" tone="danger">
         {resetStep === 1 ? (
           <div className="space-y-3">
             {error ? <Alert>{error}</Alert> : null}
@@ -308,7 +336,7 @@ export default function ConfigPage() {
           <div className="space-y-3">
             {error ? <Alert>{error}</Alert> : null}
             <p className="text-sm text-pccc-ink2"><b>Lớp 2/2.</b> Nhập Admin PIN để xác nhận xóa vĩnh viễn toàn bộ dữ liệu thiết bị.</p>
-            <input type="password" inputMode="numeric" maxLength={6} className="field font-mono" value={resetPin} onChange={(e) => setResetPin(e.target.value.replace(/\D/g, ''))} placeholder="Admin PIN" autoComplete="off" />
+            <PasswordField id="reset-pin" inputMode="numeric" maxLength={6} className="font-mono" value={resetPin} onChange={(e) => setResetPin(e.target.value.replace(/\D/g, ''))} placeholder="Mã PIN quản trị (Admin PIN)" autoComplete="off" aria-label="Mã PIN quản trị" />
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <button type="button" className="btn-ghost w-full" onClick={() => setResetStep(1)}>Quay lại</button>
               <button type="button" className={cn('tap w-full bg-pccc-red text-white hover:bg-pccc-redDark')} disabled={resetPin.length !== 6 || busy === 'reset'} onClick={doReset}>{busy === 'reset' ? <Spinner /> : null} XÓA VĨNH VIỄN</button>

@@ -1,10 +1,10 @@
 /**
  * Config.gs — Cấu hình công trình, quản lý tài khoản, Admin PIN, AuditLogs, Factory Reset, Backup.
  */
-var DEFAULT_RECHARGE_CYCLES = { 'bột': 12, 'CO2': 60 };
+var DEFAULT_RECHARGE_CYCLES = { 'bột': 12, 'CO2': 60, 'hộp cứu hỏa': 12, 'đèn EXIT': 12, 'chiếu sáng sự cố': 12, 'trang thiết bị cá nhân': 12 };
 var DEFAULT_DUTY_POSITIONS = [
   { code: 'DKTT', name: 'Điều khiển trung tâm', sub_zones: [{ code: 'DKTT', name: 'ĐKTT' }] },
-  { code: 'GM', name: 'Tổ máy', sub_zones: [{ code: 'GM1', name: 'TGM 1' }, { code: 'GM2', name: 'TGM 2' }, { code: 'GM3', name: 'TGM 3' }] },
+  { code: 'GM', name: 'Gian máy', sub_zones: [{ code: 'GM1', name: 'TGM 1' }, { code: 'GM2', name: 'TGM 2' }, { code: 'GM3', name: 'TGM 3' }] },
   { code: 'TPP', name: 'TPP', sub_zones: [{ code: 'TPP', name: 'TPP' }] }
 ];
 
@@ -234,12 +234,12 @@ function updateConfig_(payload, ctx) {
     if (patch.recharge_cycle_months !== undefined) {
       var rc = patch.recharge_cycle_months;
       if (typeof rc === 'string') rc = parseJson_(rc, null);
-      if (!rc || typeof rc !== 'object') fail_('VALIDATION', 'Chu kỳ nạp sạc phải là JSON dạng {"bột":12,"CO2":60}.');
+      if (!rc || typeof rc !== 'object') fail_('VALIDATION', 'Chu kỳ bảo dưỡng phải là JSON dạng {"bột":12,"CO2":60}.');
       var clean = {};
       var rcKeys = Object.keys(rc);
       for (var i = 0; i < rcKeys.length; i++) {
         var v = toNum_(rc[rcKeys[i]]);
-        if (v === null || v <= 0) fail_('VALIDATION', 'Chu kỳ nạp sạc phải là số tháng dương.');
+        if (v === null || v <= 0) fail_('VALIDATION', 'Chu kỳ bảo dưỡng phải là số tháng dương.');
         clean[rcKeys[i]] = Math.round(v);
       }
       updates.recharge_cycle_months = JSON.stringify(clean);

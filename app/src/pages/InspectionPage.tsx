@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '../state/AppContext';
 import { callWorkspace, errorMessage } from '../lib/api';
 import { CHECKLISTS, CO2_WEIGHT_HINTS } from '../data/checklists';
-import { compressImage, cn, formatDateTime, uuid, vnMonth } from '../lib/utils';
+import { compressImage, cn, formatDateTime, formatPeriod, uuid, vnMonth } from '../lib/utils';
 import { getDb } from '../lib/db';
 import { hapticSuccess, hapticTap } from '../lib/haptics';
 import type { ChecklistItemResult, DeviceDetail, Inspection, InspectionResult } from '../types';
@@ -177,7 +177,7 @@ export default function InspectionPage() {
             <div className="flex justify-between gap-2"><span className="text-slate-500">Mã hiệu</span><span className="mono font-bold">{device.device_code}</span></div>
             <div className="flex justify-between gap-2"><span className="text-slate-500">Thiết bị</span><span className="text-right font-semibold">{device.device_name}</span></div>
             <div className="flex justify-between gap-2"><span className="text-slate-500">Thời điểm</span><span className="text-right font-semibold">{formatDateTime(saved.record.captured_at_device)}</span></div>
-            <div className="flex justify-between gap-2"><span className="text-slate-500">Kỳ kiểm tra</span><span className="mono font-bold">{saved.record.inspection_month}</span></div>
+            <div className="flex justify-between gap-2"><span className="text-slate-500">Kỳ kiểm tra</span><span className="mono font-bold">{formatPeriod(saved.record.inspection_month)}</span></div>
             <div className="flex justify-between gap-2"><span className="text-slate-500">Người kiểm tra</span><span className="text-right font-semibold">{saved.record.inspector_name}</span></div>
             {saved.offlineQueued ? (
               <Alert tone="warn">Đang ngoại tuyến — bản ghi đã lưu vào hàng đợi trên máy và sẽ tự đồng bộ khi có mạng.</Alert>
@@ -215,7 +215,7 @@ export default function InspectionPage() {
           <div className="min-w-0">
             <div className="mono text-xs font-bold text-pccc-redDark">{device.qr_code_id}</div>
             <div className="truncate text-sm font-bold text-pccc-ink">{device.room_corridor ? `${device.room_corridor} — ` : ''}{device.location_detail || device.elevation_section}</div>
-            <div className="mt-0.5 text-xs text-slate-600">Kỳ dự kiến: <span className="mono font-bold">{previewMonth}</span> • {device.last_inspection_month === previewMonth ? `Đã kiểm tra kỳ này: ${device.last_inspection_result === 'PASS' ? 'Đạt' : 'Không đạt'} (${formatDateTime(device.last_inspected_at)})` : 'Chưa kiểm tra trong kỳ này'}</div>
+            <div className="mt-0.5 text-xs text-slate-600">Kỳ dự kiến: <span className="mono font-bold">{formatPeriod(previewMonth)}</span> • {device.last_inspection_month === previewMonth ? `Đã kiểm tra kỳ này: ${device.last_inspection_result === 'PASS' ? 'Đạt' : 'Không đạt'} (${formatDateTime(device.last_inspected_at)})` : 'Chưa kiểm tra trong kỳ này'}</div>
           </div>
           <StatusBadge status={device.computed_status} short />
         </div>

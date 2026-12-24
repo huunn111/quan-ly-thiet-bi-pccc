@@ -23,6 +23,7 @@ export default {
       },
       fontFamily: {
         sans: ['"Be Vietnam Pro"', 'system-ui', 'Segoe UI', 'Roboto', 'sans-serif'],
+        display: ['"Helvetica Black EVN"', '"Be Vietnam Pro"', 'system-ui', 'Segoe UI', 'sans-serif'],
         mono: ['"Roboto Mono"', 'ui-monospace', 'Consolas', 'monospace'],
       },
       boxShadow: {

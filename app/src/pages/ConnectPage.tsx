@@ -7,6 +7,7 @@ import { currentAppBase, isLocalhostBase, formatDateTime } from '../lib/utils';
 import { AppShell } from '../components/Layout';
 import { QrScanner } from '../components/QrScanner';
 import { InstallGuide } from '../components/InstallGuide';
+import { PasswordField } from '../components/PasswordField';
 import { Alert, Footer, LoadingBlock, Modal, Spinner } from '../components/ui';
 import { hapticTap } from '../lib/haptics';
 
@@ -45,6 +46,7 @@ export default function ConnectPage() {
   const [username, setUsername] = useState('');
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
+  const [password2, setPassword2] = useState('');
   const [newPinModal, setNewPinModal] = useState<{ pin: string; wsId: string } | null>(null);
 
   const connectWith = async (raw: string) => {
@@ -105,7 +107,7 @@ export default function ConnectPage() {
       setPing(p);
       if (!appBase) setAppBase(isLocalhostBase(currentAppBase()) ? '' : currentAppBase());
     } catch (e) {
-      setError(`Không gọi được ping: ${errorMessage(e)}. Kiểm tra đã Deploy Web App (Execute as: Me, Who has access: Anyone) chưa.`);
+      setError(`Không gọi được ping: ${errorMessage(e)}. Kiểm tra đã triển khai Web App (Deploy) với quyền Thực thi bằng tôi (Execute as: Me) và Truy cập: Bất kỳ ai (Who has access: Anyone) chưa.`);
     } finally {
       setBusy(false);
     }
@@ -115,6 +117,7 @@ export default function ConnectPage() {
     if (!ping) return;
     setError('');
     if (password.length < 6) { setError('Mật khẩu phải từ 6 ký tự.'); return; }
+    if (password !== password2) { setError('Nhập lại mật khẩu không khớp.'); return; }
     setBusy(true);
     try {
       const url = apiUrl.trim();
@@ -154,10 +157,10 @@ export default function ConnectPage() {
         <>
           <div className="mb-4 grid gap-2">
             <button type="button" className="btn-primary w-full" onClick={() => { setPanel('connect'); setScanning(true); setError(''); }}>
-              📷 Quét QR Kết nối / Dán link kết nối
+              Quét QR kết nối / Dán liên kết kết nối
             </button>
             <button type="button" className="btn-dark w-full" onClick={() => { setPanel('setup'); setError(''); setPing(null); }}>
-              🛠 Thiết lập Công trình mới (Owner)
+              Thiết lập công trình mới (Chủ công trình — Owner)
             </button>
           </div>
 
@@ -234,11 +237,11 @@ export default function ConnectPage() {
               <div className="mt-1 text-pccc-ink2">Tenant: <span className="mono font-semibold">{ping.tenant_id}</span> • Phiên bản {ping.app_version}</div>
               <div className="mt-4 space-y-3 border-t border-pccc-green/40 pt-3">
                 <div>
-                  <label className="label" htmlFor="setup-code">Mã kích hoạt (SETUP_CODE)</label>
+                  <label className="label" htmlFor="setup-code">Mã kích hoạt (Setup code)</label>
                   <input id="setup-code" className="field font-mono uppercase" value={setupCode} onChange={(e) => setSetupCode(e.target.value.toUpperCase())} placeholder="VD: AB12CD34" autoCapitalize="characters" />
                 </div>
                 <div>
-                  <label className="label" htmlFor="owner-username">Tên đăng nhập Owner</label>
+                  <label className="label" htmlFor="owner-username">Tên đăng nhập chủ công trình (Owner)</label>
                   <input id="owner-username" className="field font-mono" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="VD: admin" autoCapitalize="off" />
                 </div>
                 <div>
@@ -247,10 +250,15 @@ export default function ConnectPage() {
                 </div>
                 <div>
                   <label className="label" htmlFor="owner-pw">Mật khẩu (≥ 6 ký tự)</label>
-                  <input id="owner-pw" type="password" className="field" value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <PasswordField id="owner-pw" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
                 </div>
-                <button type="button" className="btn-primary w-full" disabled={busy || !setupCode || !username || !fullName || !password} onClick={activate}>
-                  {busy ? <Spinner /> : null} Kích hoạt Owner & tạo công trình
+                <div>
+                  <label className="label" htmlFor="owner-pw2">Nhập lại mật khẩu</label>
+                  <PasswordField id="owner-pw2" value={password2} onChange={(e) => setPassword2(e.target.value)} autoComplete="new-password" />
+                  {password2 && password !== password2 ? <p className="mt-1 text-xs font-semibold text-pccc-redDark">Mật khẩu nhập lại không khớp.</p> : null}
+                </div>
+                <button type="button" className="btn-primary w-full" disabled={busy || !setupCode || !username || !fullName || password.length < 6 || password !== password2} onClick={activate}>
+                  {busy ? <Spinner /> : null} Kích hoạt chủ công trình (Owner) &amp; tạo công trình
                 </button>
               </div>
             </div>
@@ -269,7 +277,7 @@ export default function ConnectPage() {
           className="btn-primary w-full"
           onClick={() => { const id = newPinModal?.wsId; setNewPinModal(null); nav('/onboarding', { state: { wsId: id } }); }}
         >
-          Đã ghi lại — tiếp tục Onboarding
+          Đã ghi lại — tiếp tục thiết lập ban đầu (Onboarding)
         </button>
       </Modal>
     </AppShell>

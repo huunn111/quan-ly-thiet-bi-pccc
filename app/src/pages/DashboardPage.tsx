@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp, canManage, isOwner } from '../state/AppContext';
 import { callWorkspace, errorMessage } from '../lib/api';
-import { vnMonth, cn } from '../lib/utils';
+import { vnMonth, formatPeriod, cn } from '../lib/utils';
 import type { DashboardData, Device } from '../types';
 import { AppShell } from '../components/Layout';
 import { Alert, LoadingBlock, ResultBadge, StatusBadge } from '../components/ui';
@@ -26,21 +26,23 @@ function PressureGauge({ percent, inspected, total }: { percent: number; inspect
     dashoffset: -(from * totalLen),
   });
   return (
-    <div className="relative mx-auto w-[260px] max-w-full">
-      <svg viewBox="0 0 220 132" className="w-full" role="img" aria-label={`Hoàn thành ${p}%`}>
-        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#E2E8F0" strokeWidth="18" strokeLinecap="butt" />
-        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#DC2626" strokeWidth="18" {...seg(0, 0.6)} />
-        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#F59E0B" strokeWidth="18" {...seg(0.6, 0.9)} />
-        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#16A34A" strokeWidth="18" {...seg(0.9, 1)} />
+    <div className="mx-auto w-[260px] max-w-full">
+      <svg viewBox="0 0 220 128" className="w-full" role="img" aria-label={`Hoàn thành ${p}%`}>
+        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#E2E8F0" strokeWidth="16" strokeLinecap="butt" />
+        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#DC2626" strokeWidth="16" {...seg(0, 0.6)} />
+        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#F59E0B" strokeWidth="16" {...seg(0.6, 0.9)} />
+        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#16A34A" strokeWidth="16" {...seg(0.9, 1)} />
         <g transform={`rotate(${angle} 110 110)`}>
-          <line x1="110" y1="110" x2="110" y2="34" stroke="#0F172A" strokeWidth="4" strokeLinecap="round" />
+          <line x1="110" y1="104" x2="110" y2="46" stroke="#0F172A" strokeWidth="4" strokeLinecap="round" />
         </g>
-        <circle cx="110" cy="110" r="10" fill="#0F172A" />
-        <circle cx="110" cy="110" r="4" fill="#F8FAFC" />
+        <circle cx="110" cy="110" r="9" fill="#0F172A" />
+        <circle cx="110" cy="110" r="3.5" fill="#F8FAFC" />
+        <text x="20" y="126" textAnchor="middle" fontSize="10" fontWeight="700" fill="#94A3B8">0%</text>
+        <text x="200" y="126" textAnchor="middle" fontSize="10" fontWeight="700" fill="#94A3B8">100%</text>
       </svg>
-      <div className="absolute inset-x-0 bottom-0 text-center">
+      <div className="mt-1 text-center">
         <div className="text-3xl font-extrabold leading-none text-pccc-ink">{p.toFixed(1)}%</div>
-        <div className="mt-0.5 text-xs font-semibold text-slate-600">{inspected} / {total} thiết bị đã kiểm tra</div>
+        <div className="mt-1 text-xs font-semibold text-slate-600">{inspected} / {total} thiết bị đã kiểm tra</div>
       </div>
     </div>
   );
@@ -109,23 +111,23 @@ export default function DashboardPage() {
     : [];
 
   return (
-    <AppShell title="Tổng quan kiểm tra" subtitle={`Kỳ kiểm tra: tháng ${period} (giờ Việt Nam)`}>
+    <AppShell title="Tổng quan kiểm tra" subtitle={`Kỳ kiểm tra: tháng ${formatPeriod(period)} (giờ Việt Nam)`}>
       {isOwner(role) && !onboarded ? (
         <Alert tone="warn" className="mb-3">
           Công trình chưa hoàn tất thiết lập ban đầu.{' '}
-          <button type="button" className="font-bold underline" onClick={() => nav('/onboarding')}>Mở Onboarding</button>
+          <button type="button" className="font-bold underline" onClick={() => nav('/onboarding')}>Mở thiết lập ban đầu (Onboarding)</button>
         </Alert>
       ) : null}
       {error ? <Alert className="mb-3">{error}</Alert> : null}
 
       <div className="mb-3 flex items-center justify-between gap-2">
         <button type="button" className="btn-ghost min-h-[44px] px-3" onClick={() => setPeriod((p) => addMonths(p, -1))} aria-label="Kỳ trước">‹ Kỳ trước</button>
-        <div className="mono text-center text-sm font-bold text-pccc-ink">{period}</div>
+        <div className="mono text-center text-sm font-bold text-pccc-ink">{formatPeriod(period)}</div>
         <button type="button" className="btn-ghost min-h-[44px] px-3" onClick={() => setPeriod((p) => addMonths(p, 1))} aria-label="Kỳ sau">Kỳ sau ›</button>
       </div>
       {!isCurrent ? (
         <button type="button" className="mb-3 w-full text-center text-xs font-semibold text-pccc-redDark underline" onClick={() => setPeriod(vnMonth())}>
-          Quay về kỳ hiện tại ({vnMonth()})
+          Quay về kỳ hiện tại ({formatPeriod(vnMonth())})
         </button>
       ) : null}
 
@@ -145,7 +147,7 @@ export default function DashboardPage() {
       ) : data ? (
         <>
           <div className="panel mb-3 px-4 pb-4 pt-3">
-            <div className="mb-1 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Tiến độ hoàn thành kỳ {data.period}</div>
+            <div className="mb-1 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Tiến độ hoàn thành kỳ {formatPeriod(data.period)}</div>
             <PressureGauge percent={data.progress_percent} inspected={data.inspected} total={data.total} />
           </div>
 

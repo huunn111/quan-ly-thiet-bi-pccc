@@ -120,7 +120,7 @@ npm run seed
 - **Kỳ kiểm tra** tính theo tháng lịch giờ Việt Nam tại thời điểm lưu trên máy; nếu đồng hồ máy lệch server quá ±60 phút, server ghi cảnh báo `CLOCK_SKEW_WARNING` trong Audit Log.
 - **Offline-first**: khi mất mạng, dữ liệu kiểm tra/thay mới/ảnh được xếp hàng trên máy (IndexedDB riêng cho từng công trình) và tự gửi lại khi có mạng hoặc mỗi 30 giây. Không đăng xuất khi còn hàng đợi.
 - **Sửa định danh gốc** (mã hiệu, vị trí, loại) cần Admin PIN và được ghi Audit Log; thay mới/nạp sạc giữ nguyên mã QR.
-- **Xóa Toàn Bộ Danh Sách Thiết Bị (KingOfAPI Reset)**: chỉ OWNER_ADMIN, xác nhận 2 lớp (cụm từ `XOA TOAN BO THIET BI` + Admin PIN), giữ nguyên tài khoản/cấu hình/nhật ký. Nên bấm **Sao lưu ngay** trước khi dùng.
+- **Xóa toàn bộ danh sách thiết bị (Reset)** (vùng nguy hiểm): chỉ OWNER_ADMIN, xác nhận 2 lớp (cụm từ `XOA TOAN BO THIET BI` + Admin PIN), giữ nguyên tài khoản/cấu hình/nhật ký. Nên bấm **Sao lưu ngay** trước khi dùng.
 - Chân trang "Phát triển bởi huunn" có ở Đăng nhập, Cài đặt, Thẻ điện tử và file báo cáo xuất ra.
 
 ---

@@ -4,6 +4,7 @@ import { useApp } from '../state/AppContext';
 import { callApi, errorMessage } from '../lib/api';
 import type { AuthState, User } from '../types';
 import { Alert, Footer, Spinner } from '../components/ui';
+import { PasswordField } from '../components/PasswordField';
 import { hapticTap } from '../lib/haptics';
 
 interface LoginResult {
@@ -182,10 +183,10 @@ export default function LoginPage() {
       {animating ? <FireAnimation onSkip={skipAnim} /> : null}
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-6 pt-8">
         <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-pccc-red text-3xl" aria-hidden>🔥</div>
+          <div className="font-display flex h-14 w-14 items-center justify-center rounded-lg bg-pccc-red text-sm font-extrabold tracking-tight text-white" aria-hidden>PCCC</div>
           <div className="min-w-0">
             <div className="text-[11px] font-semibold uppercase tracking-widest text-pccc-amber">Quản lý thiết bị PCCC</div>
-            <h1 className="truncate text-2xl font-extrabold leading-tight">{org}</h1>
+            <h1 className="font-display truncate text-2xl font-extrabold leading-tight">{org}</h1>
             <div className="mono text-xs text-slate-400">{current.tenant_id}</div>
           </div>
         </div>
@@ -217,10 +218,9 @@ export default function LoginPage() {
           </div>
           <div>
             <label className="mb-1 block text-sm font-semibold text-slate-200" htmlFor="login-pass">Mật khẩu</label>
-            <input
+            <PasswordField
               id="login-pass"
-              type="password"
-              className="field bg-white/95 text-pccc-ink"
+              className="bg-white/95 text-pccc-ink"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="current-password"

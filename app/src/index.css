@@ -7,6 +7,16 @@
 @import '@fontsource/roboto-mono/500.css';
 @import '@fontsource/roboto-mono/700.css';
 
+/* Helvetica Black (bộ nhận diện EVN): dùng font cài sẵn trên thiết bị, không đóng gói vào repo vì là font thương mại.
+   Ký tự tiếng Việt thiếu trong Helvetica Black sẽ tự rơi về Be Vietnam Pro (800). */
+@font-face {
+  font-family: 'Helvetica Black EVN';
+  src: local('Helvetica Black'), local('Helvetica-Black'), local('HelveticaNeue-Black'), local('Helvetica Neue Black');
+  font-weight: 700 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -45,7 +55,7 @@ textarea {
 
 @layer components {
   .tap {
-    @apply min-h-[48px] inline-flex items-center justify-center gap-2 rounded-lg px-4 font-semibold transition-colors select-none disabled:opacity-45 disabled:cursor-not-allowed;
+    @apply min-h-[48px] inline-flex items-center justify-center gap-2 rounded-md px-4 font-semibold transition-colors select-none disabled:opacity-45 disabled:cursor-not-allowed;
   }
   .btn-primary {
     @apply tap bg-pccc-red text-white hover:bg-pccc-redDark active:bg-pccc-redDark;
@@ -63,22 +73,26 @@ textarea {
     @apply tap border-2 border-pccc-red bg-white text-pccc-redDark hover:bg-pccc-redSoft;
   }
   .field {
-    @apply w-full min-h-[48px] rounded-lg border border-pccc-line bg-white px-3 py-2 text-base text-pccc-ink placeholder:text-slate-400 focus:border-pccc-ink focus:outline-none;
+    @apply w-full min-h-[48px] rounded-md border border-pccc-line bg-white px-3 py-2 text-base text-pccc-ink placeholder:text-slate-400 focus:border-pccc-ink focus:outline-none;
   }
   .label {
     @apply mb-1 block text-sm font-semibold text-pccc-ink2;
   }
   .panel {
-    @apply rounded-xl border border-pccc-line bg-white;
+    @apply rounded-lg border border-pccc-line bg-white;
   }
   .chip {
-    @apply inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-pccc-line bg-white px-3.5 text-sm font-semibold text-pccc-ink2;
+    @apply inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-pccc-line bg-white px-3 text-sm font-semibold text-pccc-ink2;
   }
   .chip-active {
     @apply border-pccc-ink bg-pccc-ink text-white;
   }
   .mono {
     @apply font-mono tracking-tight;
+  }
+  .font-display {
+    font-family: 'Helvetica Black EVN', 'Be Vietnam Pro', system-ui, sans-serif;
+    letter-spacing: -0.01em;
   }
   .tag-card {
     position: relative;

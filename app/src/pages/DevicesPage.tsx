@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../state/AppContext';
 import { callWorkspace, errorMessage } from '../lib/api';
-import { vnMonth, cn } from '../lib/utils';
+import { vnMonth, formatPeriod, cn } from '../lib/utils';
 import { CATEGORY_LABELS, CATEGORY_ORDER, STATUS_META } from '../data/checklists';
 import type { Category, Device } from '../types';
 import { AppShell } from '../components/Layout';
@@ -53,7 +53,7 @@ export default function DevicesPage() {
   }, [load]);
 
   return (
-    <AppShell title="Thiết bị PCCC" subtitle={`Kỳ ${period} • ${devices.length} thiết bị`}>
+    <AppShell title="Thiết bị PCCC" subtitle={`Kỳ ${formatPeriod(period)} • ${devices.length} thiết bị`}>
       {error ? <Alert className="mb-3">{error}</Alert> : null}
       <div className="panel mb-3 space-y-2 p-3">
         <input className="field" placeholder="Tìm theo mã QR, mã hiệu, tên, vị trí…" value={search} onChange={(e) => setSearch(e.target.value)} />

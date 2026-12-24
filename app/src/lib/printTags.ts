@@ -44,24 +44,24 @@ export async function renderTagCanvas(input: TagInput): Promise<HTMLCanvasElemen
   ctx.textBaseline = 'alphabetic';
   // Tên đơn vị
   ctx.font = '600 15px "Be Vietnam Pro", sans-serif';
-  const org = truncate(ctx, config.organization_name || 'ĐƠN VỊ QUẢN LÝ PCCC', 360);
+  const org = truncate(ctx, config.organization_name || 'ĐƠN VỊ QUẢN LÝ PCCC', 330);
   ctx.fillText(org, 56, 36);
   // Tên thiết bị (tối đa 2 dòng)
   ctx.font = '800 24px "Be Vietnam Pro", sans-serif';
   const name = device.device_name || categoryLabel(device.category);
   let line1 = name, line2 = '';
-  if (ctx.measureText(name).width > 360) {
+  if (ctx.measureText(name).width > 330) {
     let cut = name.length;
-    while (cut > 1 && ctx.measureText(name.slice(0, cut)).width > 360) cut--;
+    while (cut > 1 && ctx.measureText(name.slice(0, cut)).width > 330) cut--;
     line1 = name.slice(0, cut).trim();
-    line2 = truncate(ctx, name.slice(cut).trim(), 360);
+    line2 = truncate(ctx, name.slice(cut).trim(), 330);
   }
   ctx.fillText(line1, 56, 74);
   if (line2) ctx.fillText(line2, 56, 104);
   // Mã hiệu
   ctx.font = '700 22px "Roboto Mono", monospace';
   ctx.fillStyle = '#B91C1C';
-  ctx.fillText(truncate(ctx, device.device_code || '—', 360), 56, 142);
+  ctx.fillText(truncate(ctx, device.device_code || '—', 330), 56, 142);
   // Mã QR định danh vị trí
   ctx.font = '500 17px "Roboto Mono", monospace';
   ctx.fillStyle = '#0F172A';
@@ -69,10 +69,12 @@ export async function renderTagCanvas(input: TagInput): Promise<HTMLCanvasElemen
   // Vị trí
   ctx.font = '500 15px "Be Vietnam Pro", sans-serif';
   ctx.fillStyle = '#334155';
-  const loc = truncate(ctx, [device.room_corridor, device.location_detail].filter(Boolean).join(' — ') || categoryLabel(device.category), 360);
+  const loc = truncate(ctx, [device.room_corridor, device.location_detail].filter(Boolean).join(' — ') || categoryLabel(device.category), 330);
   ctx.fillText(loc, 56, 200);
-  const sub = truncate(ctx, `${device.sub_zone} • ${device.duty_position}`, 360);
-  ctx.fillText(sub, 56, 224);
+  // Vị trí trực: "Vị trí: Trực ĐKTT" (lấy tên khu vực trong danh mục, không có thì dùng mã)
+  const duty = (config.duty_positions || []).find((p) => p.code === device.duty_position);
+  const subName = duty?.sub_zones?.find((s) => s.code === device.sub_zone)?.name || device.sub_zone;
+  ctx.fillText(truncate(ctx, `Vị trí: Trực ${subName}`, 330), 56, 226);
   // QR
   const cardUrl = buildCardUrl(appBase, apiUrl, config.tenant_id, device.qr_code_id);
   const qrData = await QRCode.toDataURL(cardUrl, { width: 420, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0F172A', light: '#FFFFFF' } });
@@ -84,12 +86,16 @@ export async function renderTagCanvas(input: TagInput): Promise<HTMLCanvasElemen
   });
   ctx.drawImage(qrImg, 408, 40, 170, 170);
   ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 1; ctx.strokeRect(408, 40, 170, 170);
+  // Chú thích dưới QR (căn giữa trong cột QR rộng 170px)
+  ctx.font = '600 11px "Be Vietnam Pro", sans-serif';
+  ctx.fillStyle = '#64748B';
+  ctx.textAlign = 'center';
+  ctx.fillText('Quét QR để xem', 493, 230);
+  ctx.fillText('Thẻ theo dõi thiết bị điện tử', 493, 246);
+  ctx.textAlign = 'left';
   // Chân tem
   ctx.font = '500 12px "Be Vietnam Pro", sans-serif';
-  ctx.fillStyle = '#64748B';
-  ctx.fillText('Quét QR để xem Thẻ theo dõi điện tử', 408, 232);
-  ctx.fillText('Phát triển bởi huunn', 408, 252);
-  ctx.fillText('Kiểm tra định kỳ hàng tháng', 56, 270);
+  ctx.fillText('Kiểm tra định kỳ hằng tháng', 56, 270);
   return canvas;
 }
 

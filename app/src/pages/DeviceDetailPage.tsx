@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useApp, canManage, isOwner } from '../state/AppContext';
 import { callWorkspace, errorMessage } from '../lib/api';
-import { categoryLabel, cn, daysUntil, formatDate, formatDateTime, currentAppBase } from '../lib/utils';
+import { categoryLabel, cn, daysUntil, formatDate, formatDateTime, formatPeriod, currentAppBase } from '../lib/utils';
 import type { DeviceDetail, Inspection } from '../types';
 import { AppShell } from '../components/Layout';
 import { Alert, ConfirmDialog, InfoRow, LoadingBlock, Modal, ResultBadge, StatusBadge } from '../components/ui';
@@ -235,7 +235,7 @@ export default function DeviceDetailPage() {
               <tbody>
                 {detail.inspections.map((r) => (
                   <tr key={r.id} className="border-b border-slate-100 align-top">
-                    <td className="mono py-2 pr-2 font-semibold">{r.inspection_month}</td>
+                    <td className="mono py-2 pr-2 font-semibold">{formatPeriod(r.inspection_month)}</td>
                     <td className="py-2 pr-2">{formatDateTime(r.captured_at_device)}</td>
                     <td className="py-2 pr-2"><ResultBadge result={r.result} /></td>
                     <td className="py-2 pr-2">{r.inspector_name}</td>
@@ -261,7 +261,7 @@ export default function DeviceDetailPage() {
             {history.map((r) => (
               <div key={r.id} className={cn('rounded-lg border p-2.5 text-xs', r.voided ? 'border-slate-300 bg-slate-100' : 'border-pccc-line bg-white')}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="mono font-bold">{r.inspection_month} • {formatDateTime(r.captured_at_device)}</span>
+                  <span className="mono font-bold">{formatPeriod(r.inspection_month)} • {formatDateTime(r.captured_at_device)}</span>
                   <span className="flex items-center gap-2">
                     <ResultBadge result={r.result} />
                     {r.voided ? <span className="rounded bg-slate-300 px-1.5 py-0.5 font-bold text-slate-700">Đã vô hiệu</span> : null}
@@ -298,7 +298,7 @@ export default function DeviceDetailPage() {
       ) : null}
 
       <Modal open={!!voidTarget} title="Đính chính bản ghi kiểm tra" onClose={() => setVoidTarget(null)} tone="danger">
-        <p className="mb-2 text-sm text-pccc-ink2">Bản ghi kỳ <b>{voidTarget?.inspection_month}</b> ({formatDateTime(voidTarget?.captured_at_device)}) sẽ được đánh dấu "Đã vô hiệu" và không tính vào KPI. Bản ghi không bị xoá.</p>
+        <p className="mb-2 text-sm text-pccc-ink2">Bản ghi kỳ <b>{formatPeriod(voidTarget?.inspection_month)}</b> ({formatDateTime(voidTarget?.captured_at_device)}) sẽ được đánh dấu "Đã vô hiệu" và không tính vào KPI. Bản ghi không bị xoá.</p>
         <label className="label" htmlFor="void-reason">Lý do đính chính</label>
         <textarea id="void-reason" className="field min-h-[84px]" value={voidReason} onChange={(e) => setVoidReason(e.target.value)} placeholder="VD: Quét nhầm thiết bị" />
         <div className="mt-3 flex gap-2">

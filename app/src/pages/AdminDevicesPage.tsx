@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp, canManage } from '../state/AppContext';
 import { callWorkspace, errorMessage } from '../lib/api';
 import { CATEGORY_LABELS, CATEGORY_ORDER } from '../data/checklists';
-import { cn, currentAppBase, downloadDataUrl, formatDateTime, uuid } from '../lib/utils';
+import { cn, currentAppBase, cycleMonthsFor, downloadDataUrl, formatDateTime, uuid } from '../lib/utils';
 import { parseWorkbookToRows, type ImportRow } from '../lib/excelImport';
 import { downloadTagPng, printTagsPdf } from '../lib/printTags';
 import { buildCardUrl } from '../lib/qr';
@@ -11,6 +11,7 @@ import type { Category, Device, DeviceDetail, ImportResult } from '../types';
 import { AppShell } from '../components/Layout';
 import { Alert, LoadingBlock, Spinner, StatusBadge } from '../components/ui';
 import { QrImage } from '../components/QrImage';
+import { PasswordField } from '../components/PasswordField';
 
 const TABS = [
   { id: 'devices', label: 'Danh sách' },
@@ -18,8 +19,8 @@ const TABS = [
   { id: 'edit', label: 'Sửa thiết bị' },
   { id: 'print', label: 'In tem QR' },
   { id: 'bulk', label: 'Nhập hạn hàng loạt' },
-  { id: 'import', label: 'Import Excel' },
-  { id: 'export', label: 'Xuất báo cáo' },
+  { id: 'import', label: 'Nhập Excel (Import)' },
+  { id: 'export', label: 'Xuất báo cáo (Export)' },
   { id: 'decommissioned', label: 'Đã thu hồi' },
 ];
 
@@ -315,7 +316,7 @@ function AddEditTab({ mode, qrParam }: { mode: 'add' | 'edit'; qrParam: string }
             <>
               <div>
                 <label className="label" htmlFor="dv-pin">Admin PIN {masterChanged ? <span className="text-pccc-redDark">(bắt buộc — đang sửa định danh gốc)</span> : <span className="font-normal text-slate-500">(không cần nếu chỉ sửa thông tin mô tả/hạn dùng)</span>}</label>
-                <input id="dv-pin" type="password" inputMode="numeric" className="field font-mono" value={adminPin} onChange={(e) => setAdminPin(e.target.value)} autoComplete="off" />
+                <PasswordField id="dv-pin" inputMode="numeric" className="font-mono" value={adminPin} onChange={(e) => setAdminPin(e.target.value)} autoComplete="off" />
               </div>
               <div>
                 <label className="label" htmlFor="dv-reason">Lý do sửa</label>
@@ -462,19 +463,18 @@ function BulkTab() {
 
   const applySuggest = async () => {
     if (!current || !chosen.length) return;
-    const cycles = config?.recharge_cycle_months || { 'bột': 12, 'CO2': 60 };
+    const cycles = config?.recharge_cycle_months;
     const rows: Record<string, unknown>[] = [];
     let skipped = 0;
     for (const d of chosen) {
       if (d.expiry_date) { skipped++; continue; }
       const base = d.last_recharge_date || d.commissioned_date;
       if (!base) { skipped++; continue; }
-      const name = d.device_name || '';
-      const months = /CO2/i.test(name) ? Number(cycles['CO2'] || 0) : /bột/i.test(name) ? Number(cycles['bột'] || 0) : 0;
+      const months = cycleMonthsFor(d.device_name || '', d.category, cycles);
       if (!months) { skipped++; continue; }
       rows.push({ category: d.category, sub_zone: d.sub_zone, duty_position: d.duty_position, device_code: d.device_code, device_name: d.device_name, expiry_date: addMonthsYmd(base, months) });
     }
-    if (!rows.length) { setError('Không có thiết bị nào đủ điều kiện gợi ý (cần có ngày nạp sạc/ngày đưa vào sử dụng, chưa có hạn, và là bình bột/CO2).'); return; }
+    if (!rows.length) { setError('Không có thiết bị nào đủ điều kiện gợi ý (cần có ngày nạp sạc/ngày đưa vào sử dụng và chưa có hạn).'); return; }
     if (!window.confirm(`Gợi ý hạn sử dụng cho ${rows.length} thiết bị (bỏ qua ${skipped} thiết bị đã có hạn/không có ngày gốc). Không ghi đè hạn đã nhập. Tiếp tục?`)) return;
     setBusy(true); setError(''); setResult(null);
     try {
@@ -506,7 +506,7 @@ function BulkTab() {
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           <button type="button" className="btn-primary" disabled={!chosen.length || busy} onClick={apply}>{busy ? <Spinner /> : null} Áp dụng cho {chosen.length} thiết bị</button>
-          <button type="button" className="btn-dark" disabled={!chosen.length || busy} onClick={applySuggest}>Gợi ý hạn theo chu kỳ (bột/CO2)</button>
+          <button type="button" className="btn-dark" disabled={!chosen.length || busy} onClick={applySuggest}>Gợi ý hạn theo chu kỳ</button>
         </div>
       </div>
       <div className="max-h-[50vh] space-y-1.5 overflow-y-auto pr-1">
@@ -680,7 +680,7 @@ function ExportTab() {
           </select>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div><label className="label" htmlFor="ex-period">Kỳ (YYYY-MM)</label><input id="ex-period" type="month" className="field" value={period} onChange={(e) => setPeriod(e.target.value)} /></div>
+          <div><label className="label" htmlFor="ex-period">Kỳ kiểm tra</label><input id="ex-period" type="month" className="field" value={period} onChange={(e) => setPeriod(e.target.value)} /></div>
           <div>
             <label className="label" htmlFor="ex-duty">Vị trí trực</label>
             <select id="ex-duty" className="field" value={duty} onChange={(e) => { setDuty(e.target.value); setSubZone(''); }}>
@@ -796,9 +796,9 @@ export default function AdminDevicesPage() {
 
   return (
     <AppShell title="Quản trị thiết bị" subtitle="Thêm vị trí, in tem QR, nhập hạn, import/export, thu hồi" back={() => nav(-1)}>
-      <div className="no-scrollbar -mx-3 mb-3 flex gap-2 overflow-x-auto px-3 pb-1">
+      <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label="Mục quản trị thiết bị">
         {TABS.map((t) => (
-          <button key={t.id} type="button" className={cn('chip shrink-0', tab === t.id && 'chip-active')} onClick={() => go(t.id)}>{t.label}</button>
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={cn('chip', tab === t.id && 'chip-active')} onClick={() => go(t.id)}>{t.label}</button>
         ))}
       </div>
       {tab === 'devices' ? <DevicesTab onGo={go} /> : null}

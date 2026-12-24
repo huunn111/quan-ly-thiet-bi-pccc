@@ -185,7 +185,7 @@ export function AppShell({
       {!hideTop ? (
         <header className="sticky top-0 z-30 border-b border-black/20 bg-pccc-ink text-white">
           <div className="mx-auto flex max-w-3xl items-center gap-2 px-3 py-2">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-pccc-red font-extrabold" aria-hidden>🔥</div>
+            <div className="font-display flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-pccc-red text-[11px] font-extrabold tracking-tight text-white" aria-hidden>PCCC</div>
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-bold leading-tight">{org}</div>
               <div className="truncate text-[11px] text-slate-300">
@@ -214,7 +214,7 @@ export function AppShell({
                 <button type="button" onClick={back} className="tap min-h-[48px] min-w-[48px] border border-pccc-line bg-white px-2 text-xl text-pccc-ink" aria-label="Quay lại">←</button>
               ) : null}
               <div className="min-w-0">
-                <h1 className="text-xl font-extrabold leading-tight text-pccc-ink">{title}</h1>
+                <h1 className="font-display text-xl font-extrabold leading-tight text-pccc-ink">{title}</h1>
                 {subtitle ? <p className="mt-0.5 text-sm text-slate-600">{subtitle}</p> : null}
               </div>
             </div>

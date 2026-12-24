@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '../state/AppContext';
 import { callWorkspace, isNetworkError, errorMessage } from '../lib/api';
-import { cn, formatDate, uuid, todayVnYmd } from '../lib/utils';
+import { cn, cycleMonthsFor, formatDate, uuid, todayVnYmd } from '../lib/utils';
 import { getDb } from '../lib/db';
 import type { CabinetComponent, DeviceDetail } from '../types';
 import { AppShell } from '../components/Layout';
@@ -77,13 +77,10 @@ export default function ReplacePage() {
   const isCssc = device?.category === 'CHIEU_SANG_SU_CO';
   const isHch = device?.category === 'HOP_CUU_HOA';
 
-  const cycleMonths = useMemo(() => {
-    const cycles = config?.recharge_cycle_months || { 'bột': 12, 'CO2': 60 };
-    const name = form.device_name || device?.device_name || '';
-    if (/CO2/i.test(name)) return Number(cycles['CO2'] || 60);
-    if (/bột/i.test(name)) return Number(cycles['bột'] || 12);
-    return 0;
-  }, [config, form.device_name, device?.device_name]);
+  const cycleMonths = useMemo(
+    () => cycleMonthsFor(form.device_name || device?.device_name || '', device?.category || '', config?.recharge_cycle_months),
+    [config, form.device_name, device?.device_name, device?.category],
+  );
 
   const suggestExpiry = () => {
     const base = form.last_recharge_date || form.commissioned_date;

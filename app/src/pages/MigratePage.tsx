@@ -6,6 +6,7 @@ import { normalizeApiUrl } from '../lib/utils';
 import type { AuthState, User, Workspace } from '../types';
 import { AppShell } from '../components/Layout';
 import { InstallGuide } from '../components/InstallGuide';
+import { PasswordField } from '../components/PasswordField';
 import { Alert, Spinner } from '../components/ui';
 
 interface PingResult { app_version: string; tenant_id: string; schema_version: string; organization_name?: string; forwarding?: boolean }
@@ -61,7 +62,7 @@ export default function MigratePage() {
     setError('');
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url)) { setError('URL máy chủ mới phải có dạng https://script.google.com/macros/s/.../exec'); return; }
     if (url === current.api_url) { setError('URL máy chủ mới trùng với máy chủ hiện tại. Hãy tạo project mới bằng tài khoản Google khác.'); return; }
-    if (!setupCode.trim()) { setError('Cần nhập SETUP_CODE của máy chủ mới.'); return; }
+    if (!setupCode.trim()) { setError('Cần nhập Mã kích hoạt (Setup code) của máy chủ mới.'); return; }
     if (!/^[a-z0-9._-]{3,32}$/.test(tempUser.trim())) { setError('Tên đăng nhập tạm: 3–32 ký tự chữ thường không dấu, số, dấu chấm/gạch.'); return; }
     if (tempPass.length < 6) { setError('Mật khẩu tạm phải từ 6 ký tự.'); return; }
 
@@ -188,7 +189,7 @@ export default function MigratePage() {
               <input id="mg-url" className="field font-mono text-xs" value={newUrl} onChange={(e) => setNewUrl(e.target.value)} placeholder="https://script.google.com/macros/s/.../exec" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
             </div>
             <div>
-              <label className="label" htmlFor="mg-code">SETUP_CODE của máy chủ mới</label>
+              <label className="label" htmlFor="mg-code">Mã kích hoạt (Setup code) của máy chủ mới</label>
               <input id="mg-code" className="field font-mono uppercase" value={setupCode} onChange={(e) => setSetupCode(e.target.value.toUpperCase())} placeholder="VD: AB12CD34" autoCapitalize="characters" />
             </div>
             <div className="rounded-lg bg-slate-50 p-3">
@@ -196,7 +197,7 @@ export default function MigratePage() {
               <div className="mt-2 grid gap-3 sm:grid-cols-3">
                 <div><label className="label" htmlFor="mg-user">Tên đăng nhập tạm</label><input id="mg-user" className="field font-mono" value={tempUser} onChange={(e) => setTempUser(e.target.value.toLowerCase().replace(/\s+/g, ''))} autoCapitalize="off" /></div>
                 <div><label className="label" htmlFor="mg-name">Họ tên tạm</label><input id="mg-name" className="field" value={tempName} onChange={(e) => setTempName(e.target.value)} /></div>
-                <div><label className="label" htmlFor="mg-pass">Mật khẩu tạm (≥ 6)</label><input id="mg-pass" type="password" className="field" value={tempPass} onChange={(e) => setTempPass(e.target.value)} autoComplete="new-password" /></div>
+                <div><label className="label" htmlFor="mg-pass">Mật khẩu tạm (≥ 6)</label><PasswordField id="mg-pass" value={tempPass} onChange={(e) => setTempPass(e.target.value)} autoComplete="new-password" /></div>
               </div>
             </div>
             <button type="button" className="btn-primary w-full" onClick={run}>

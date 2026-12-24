@@ -39,7 +39,7 @@ const ABBR = {
 
 const DUTY_POSITIONS = [
   { code: 'DKTT', name: 'Điều khiển trung tâm', sub_zones: [{ code: 'DKTT', name: 'ĐKTT' }] },
-  { code: 'GM', name: 'Tổ máy', sub_zones: [{ code: 'GM1', name: 'TGM 1' }, { code: 'GM2', name: 'TGM 2' }, { code: 'GM3', name: 'TGM 3' }] },
+  { code: 'GM', name: 'Gian máy', sub_zones: [{ code: 'GM1', name: 'TGM 1' }, { code: 'GM2', name: 'TGM 2' }, { code: 'GM3', name: 'TGM 3' }] },
   { code: 'TPP', name: 'TPP', sub_zones: [{ code: 'TPP', name: 'TPP' }] },
 ];
 

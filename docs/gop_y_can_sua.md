@@ -1,6 +1,6 @@
-# Góp ý cần sửa — gom một lượt (chưa sửa)
+# Góp ý cần sửa — gom một lượt (ĐÃ SỬA 2026-12-24, bản 1.0.0)
 
-Ghi nhận ngày 2026-12-24 từ trải nghiệm thực tế của Owner (công trình Sơn La, tenant `T-2R3P2X`). **Chưa sửa gì** — gom lại để sửa một lượt sau khi Owner trải nghiệm xong.
+Ghi nhận ngày 2026-12-24 từ trải nghiệm thực tế của Owner (công trình Sơn La, tenant `T-2R3P2X`). Trạng thái: **đã sửa xong** các mục 1–5 cùng các góp ý bổ sung (kỳ MM/YYYY, Gian máy, kim đồng hồ, tem QR, tab quản trị, chu kỳ bảo dưỡng) — đã push web (GitHub Pages) và tạo APK mới.
 
 ## 1. Mật khẩu khi kích hoạt Owner (và các ô mật khẩu khác)
 - Màn hình **Kết nối Công trình → Thiết lập Công trình mới**: thêm ô **"Nhập lại mật khẩu"** (xác nhận) và/hoặc nút **hiện/ẩn mật khẩu** (biểu tượng con mắt), tránh nhập sai ký tự mà không biết mật khẩu là gì.

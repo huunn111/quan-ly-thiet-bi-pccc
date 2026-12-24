@@ -6,6 +6,7 @@ import { ROLE_LABELS } from '../data/checklists';
 import { formatDateTime } from '../lib/utils';
 import { AppShell } from '../components/Layout';
 import { Alert, Footer, InfoRow, Spinner } from '../components/ui';
+import { PasswordField } from '../components/PasswordField';
 
 export default function SettingsPage() {
   const nav = useNavigate();
@@ -66,11 +67,11 @@ export default function SettingsPage() {
           <h2 className="text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Đổi mật khẩu</h2>
           <div>
             <label className="label" htmlFor="st-old">Mật khẩu hiện tại</label>
-            <input id="st-old" type="password" className="field" value={oldPw} onChange={(e) => setOldPw(e.target.value)} autoComplete="current-password" />
+            <PasswordField id="st-old" value={oldPw} onChange={(e) => setOldPw(e.target.value)} autoComplete="current-password" />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div><label className="label" htmlFor="st-new">Mật khẩu mới (≥ 6 ký tự)</label><input id="st-new" type="password" className="field" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" /></div>
-            <div><label className="label" htmlFor="st-new2">Nhập lại mật khẩu mới</label><input id="st-new2" type="password" className="field" value={newPw2} onChange={(e) => setNewPw2(e.target.value)} autoComplete="new-password" /></div>
+            <div><label className="label" htmlFor="st-new">Mật khẩu mới (≥ 6 ký tự)</label><PasswordField id="st-new" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" /></div>
+            <div><label className="label" htmlFor="st-new2">Nhập lại mật khẩu mới</label><PasswordField id="st-new2" value={newPw2} onChange={(e) => setNewPw2(e.target.value)} autoComplete="new-password" /></div>
           </div>
           <button type="button" className="btn-primary w-full" disabled={busy === 'pw' || !oldPw || newPw.length < 6} onClick={changePw}>{busy === 'pw' ? <Spinner /> : null} Đổi mật khẩu</button>
         </section>
@@ -82,7 +83,7 @@ export default function SettingsPage() {
           <InfoRow label="Tên công trình" value={config?.organization_name || current.org_name || '—'} />
           <InfoRow label="Mã công trình (tenant_id)" value={current.tenant_id} mono />
           <InfoRow label="Mã vùng dữ liệu offline" value={current.workspace_id} mono />
-          <InfoRow label="Địa chỉ API (Apps Script)" value={current.api_url} mono />
+          <InfoRow label="Địa chỉ máy chủ (API — Apps Script)" value={current.api_url} mono />
           <InfoRow label="Địa chỉ ứng dụng" value={current.app_base_url || '—'} mono />
           {config?.forward_api_url ? <InfoRow label="Đang chuyển tiếp tới" value={<span className="text-pccc-amberDark">{config.forward_api_url} (máy chủ cũ chuyển tiếp sang nhà lưu trữ mới)</span>} mono /> : null}
           <InfoRow label="Kết nối mạng" value={online ? 'Trực tuyến' : 'Ngoại tuyến — dữ liệu được lưu chờ gửi'} />
@@ -100,7 +101,7 @@ export default function SettingsPage() {
         <section className="panel mb-3 p-3">
           <h2 className="mb-2 text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Quản trị</h2>
           <div className="grid gap-2">
-            <button type="button" className="btn-ghost" onClick={() => nav('/admin')}>Quản trị thiết bị (tem QR, import/export…)</button>
+            <button type="button" className="btn-ghost" onClick={() => nav('/admin')}>Quản trị thiết bị (tem QR, nhập/xuất Excel…)</button>
             {isOwner(auth?.user.role) ? (
               <>
                 <button type="button" className="btn-ghost" onClick={() => nav('/users')}>Quản lý nhân sự</button>

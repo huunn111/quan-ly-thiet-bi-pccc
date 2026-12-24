@@ -7,6 +7,7 @@ import { cn, formatDateTime } from '../lib/utils';
 import type { Role, User } from '../types';
 import { AppShell } from '../components/Layout';
 import { Alert, LoadingBlock, Modal, Spinner } from '../components/ui';
+import { PasswordField } from '../components/PasswordField';
 
 interface UserForm {
   id: string;
@@ -136,7 +137,7 @@ export default function UsersPage() {
             </div>
             <div>
               <label className="label" htmlFor="u-pw">{form.id ? 'Mật khẩu mới (để trống nếu không đổi)' : 'Mật khẩu ban đầu (≥ 6 ký tự)'}</label>
-              <input id="u-pw" type="password" className="field" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" />
+              <PasswordField id="u-pw" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" />
             </div>
             <label className="flex items-center gap-2 text-sm font-medium text-pccc-ink2">
               <input type="checkbox" className="h-5 w-5" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />
@@ -153,7 +154,7 @@ export default function UsersPage() {
           <p className="text-sm text-pccc-ink2">Mật khẩu cũ sẽ mất hiệu lực và các phiên đăng nhập hiện tại của tài khoản này bị đăng xuất.</p>
           <div>
             <label className="label" htmlFor="u-reset">Mật khẩu mới (≥ 6 ký tự)</label>
-            <input id="u-reset" type="password" className="field" value={resetPw} onChange={(e) => setResetPw(e.target.value)} autoComplete="new-password" />
+            <PasswordField id="u-reset" value={resetPw} onChange={(e) => setResetPw(e.target.value)} autoComplete="new-password" />
           </div>
           <button type="button" className={cn('btn-primary w-full')} disabled={busy || resetPw.length < 6} onClick={doReset}>{busy ? <Spinner /> : null} Đặt lại mật khẩu</button>
         </div>
