@@ -1,0 +1,11 @@
+{
+  "mo_ta": "Danh bạ công trình: khi nhập mã công trình (tenant_id) trên thiết bị mới, app tra file này để biết địa chỉ máy chủ Web App Apps Script (/exec). Thêm mỗi công trình một dòng trong mảng tenants {tenant_id, api_url, org_name}. Sửa file này rồi commit để GitHub Actions triển khai lại.",
+  "updated_at": "2026-12-25",
+  "tenants": [
+    {
+      "tenant_id": "T-2R3P2X",
+      "api_url": "https://script.google.com/macros/s/AKfycbvY970mfXli3Ja7jXLkhtu4JSgc-t1IW8g1xv_WBmyWVUIXsaEsB_pAyzXNuuh7Q2IqA/exec",
+      "org_name": "Nhà máy thủy điện Sơn La"
+    }
+  ]
+}

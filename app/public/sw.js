@@ -1,6 +1,6 @@
 /* Service worker đơn giản: network-first cho trang (index.html), cache-first cho asset tĩnh cùng origin.
    Không cache API Apps Script / Google Drive (khác origin). */
-const CACHE = 'pccc-shell-v7';
+const CACHE = 'pccc-shell-v8';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -23,6 +23,12 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Danh bạ công trình (tenants.json): luôn lấy bản mới trên mạng, không cache
+  if (url.pathname.endsWith('/tenants.json')) {
+    event.respondWith(fetch(req).catch(() => new Response('{"tenants":[]}', { headers: { 'Content-Type': 'application/json' } })));
+    return;
+  }
 
   if (req.mode === 'navigate') {
     event.respondWith(

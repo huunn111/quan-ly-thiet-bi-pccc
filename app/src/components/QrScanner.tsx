@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
+import { cn } from '../lib/utils';
+import { Spinner } from './ui';
 
 interface QrScannerProps {
   onDecode: (text: string) => void;
@@ -11,12 +13,15 @@ interface QrScannerProps {
 /**
  * Camera quét QR: khung hình là một ô vuông ở giữa giao diện (video được crop centered 1:1
  * bằng object-cover), chỉ giải mã phần vuông này bằng jsQR để quét nhanh và đúng vùng người
- * dùng đang nhìn thấy. Trên APK Capacitor cần quyền CAMERA trong AndroidManifest.xml.
+ * dùng đang nhìn thấy. Video ẩn cho đến khi soi được kích thước thật + vài khung hình đầu, nên
+ * người dùng không thấy cảnh video gốc hình chữ nhật chuyển sang khung vuông.
+ * Trên APK Capacitor cần quyền CAMERA trong AndroidManifest.xml.
  */
 export function QrScanner({ onDecode, onError, className, hint }: QrScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [error, setError] = useState('');
+  const [ready, setReady] = useState(false);
   const onDecodeRef = useRef(onDecode);
   onDecodeRef.current = onDecode;
   const onErrorRef = useRef(onError);
@@ -48,6 +53,18 @@ export function QrScanner({ onDecode, onError, className, hint }: QrScannerProps
         if (!video) return;
         video.srcObject = stream;
         await video.play().catch(() => undefined);
+        // Chờ có kích thước thật của camera rồi chờ thêm vài khung hình để tỉ lệ crop 1:1 ổn định
+        if (!video.videoWidth || !video.videoHeight) {
+          await new Promise<void>((resolve) => {
+            let done = false;
+            const finish = () => { if (done) return; done = true; video.removeEventListener('loadedmetadata', finish); resolve(); };
+            video.addEventListener('loadedmetadata', finish);
+            window.setTimeout(finish, 1500);
+          });
+        }
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 220));
+        if (cancelled) return;
+        setReady(true);
         tick();
       } catch (e) {
         if (cancelled) return;
@@ -107,15 +124,26 @@ export function QrScanner({ onDecode, onError, className, hint }: QrScannerProps
 
   return (
     <div className={className}>
-      <div className="relative mx-auto aspect-square w-full max-w-[340px] overflow-hidden rounded-lg border-2 border-pccc-ink bg-black">
+      <div
+        className="relative mx-auto w-full max-w-[340px] overflow-hidden rounded-lg border-2 border-pccc-ink bg-black"
+        style={{ aspectRatio: '1 / 1' }}
+      >
         <video
           ref={videoRef}
-          className="h-full w-full object-cover"
+          className={cn('absolute inset-0 h-full w-full object-cover transition-opacity duration-200', ready ? 'opacity-100' : 'opacity-0')}
+          style={{ objectFit: 'cover', objectPosition: 'center' }}
           muted
           playsInline
           autoPlay
+          preload="auto"
           aria-label="Camera quét mã QR"
         />
+        {!ready && !error ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white" aria-live="polite">
+            <Spinner className="text-white" />
+            <span className="text-xs font-semibold">Đang mở camera…</span>
+          </div>
+        ) : null}
         <canvas ref={canvasRef} className="hidden" aria-hidden />
         {/* Khung căn giữa + đường lướt */}
         <div className="pointer-events-none absolute inset-6 rounded-md border-2 border-white/85 shadow-[0_0_0_9999px_rgba(15,23,42,0.35)]" aria-hidden />
