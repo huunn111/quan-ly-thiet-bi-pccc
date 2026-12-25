@@ -34,6 +34,7 @@ export interface AppConfig {
   schema_version: string;
   owner_activated: boolean;
   last_backup_at: string;
+  app_base_url?: string;
   forward_api_url?: string;
 }
 
@@ -105,6 +106,8 @@ export interface Device {
   computed_status: ComputedStatus;
   inspected_in_period?: boolean;
   period_result?: InspectionResult | '' | string;
+  needs_refill?: boolean;
+  needs_replacement?: boolean;
 }
 
 export interface ChecklistItemResult {
@@ -143,6 +146,7 @@ export interface Inspection {
   note?: string;
   evidence_images: EvidenceImage[];
   paper_card_signed?: boolean;
+  need_refill?: boolean;
   voided?: boolean;
   void_reason?: string;
   voided_by?: string;

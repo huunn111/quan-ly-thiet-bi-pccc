@@ -263,10 +263,9 @@ function buildChangesGrid_(ctx) {
   var headers = ['STT', 'Ngày', 'Loại thao tác', 'Mã QR / Đối tượng', 'Thiết bị / Mô tả', 'Nội dung thay đổi', 'Người thực hiện', 'Lý do'];
   var rows = summaryHeader_(ctx, 'BIẾN ĐỘNG THIẾT BỊ TRONG KỲ (THAY MỚI / NẠP SẠC / SỬA THÔNG TIN)', headers, [45, 140, 170, 120, 200, 300, 140, 200]);
   var items = [];
-  var periodStart = ctx.period + '-01';
   for (var i = 0; i < ctx.replacements.length; i++) {
     var rp = ctx.replacements[i];
-    if (vnMonthOf_(rp.replaced_at) !== ctx.period) continue;
+    if (vnPeriodOf_(rp.replaced_at) !== ctx.period) continue;
     items.push({
       t: timeOf_(rp.replaced_at), date: rp.replaced_at, type: rp.action_type === 'NEW_REPLACEMENT' ? 'Thay mới thiết bị' : 'Nạp sạc / Bảo dưỡng',
       qr: rp.qr_code_id, desc: '', content: changesText_(parseJson_(rp.old_specs_snapshot, {}), parseJson_(rp.new_specs_snapshot, {})),
@@ -276,7 +275,7 @@ function buildChangesGrid_(ctx) {
   for (var a = 0; a < ctx.auditLogs.length; a++) {
     var lg = ctx.auditLogs[a];
     if (lg.entity_type !== 'DEVICE') continue;
-    if (vnMonthOf_(lg.created_at) !== ctx.period) continue;
+    if (vnPeriodOf_(lg.created_at) !== ctx.period) continue;
     if (['NEW_REPLACEMENT', 'RECHARGE_MAINTENANCE'].indexOf(lg.action) >= 0) continue;
     if (['CREATE_DEVICE', 'EDIT_MASTER_INFO', 'EDIT_INFO', 'DECOMMISSION', 'RESTORE'].indexOf(lg.action) < 0) continue;
     items.push({

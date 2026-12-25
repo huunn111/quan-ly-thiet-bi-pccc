@@ -125,6 +125,59 @@ textarea {
   scrollbar-width: none;
 }
 
+/* Hoạt họa đăng nhập: bình chữa cháy phun chất chữa cháy qua vòi dập lửa */
+.lg-spray {
+  transform-box: view-box;
+  transform-origin: 196px 100px;
+  animation: lg-spray 1.25s ease-out forwards;
+}
+@keyframes lg-spray {
+  0% { opacity: 0; transform: scaleX(.05); }
+  12% { opacity: .95; transform: scaleX(.4); }
+  42% { opacity: .9; transform: scaleX(1); }
+  78% { opacity: .65; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1.04); }
+}
+.lg-puffs { animation: lg-puffs-out .3s ease-out 1.25s forwards; }
+@keyframes lg-puffs-out { to { opacity: 0; } }
+.lg-puff { animation: lg-puff .9s ease-out infinite; }
+@keyframes lg-puff {
+  0% { opacity: 0; transform: translate(0, 0) scale(.6); }
+  18% { opacity: .95; }
+  100% { opacity: 0; transform: translate(86px, 26px) scale(1.5); }
+}
+.lg-fire {
+  transform-box: view-box;
+  transform-origin: 296px 176px;
+  animation: lg-fire-out 1s ease-in-out .35s forwards;
+}
+@keyframes lg-fire-out {
+  0% { opacity: 1; transform: scale(1); }
+  35% { opacity: 1; transform: scale(.8) translateY(6px); }
+  100% { opacity: 0; transform: scale(.12) translateY(22px); }
+}
+.lg-flame {
+  transform-box: view-box;
+  transform-origin: 296px 176px;
+  animation: lg-flame-flick .42s ease-in-out infinite alternate;
+}
+.lg-flame2 { transform-origin: 308px 176px; animation-duration: .32s; animation-delay: .08s; }
+@keyframes lg-flame-flick {
+  0% { transform: scaleY(1) skewX(-2deg); }
+  100% { transform: scaleY(1.1) skewX(3deg); }
+}
+.lg-smoke {
+  transform-box: view-box;
+  transform-origin: 296px 130px;
+  opacity: 0;
+  animation: lg-smoke 1s ease-out .95s forwards;
+}
+@keyframes lg-smoke {
+  0% { opacity: 0; transform: translateY(12px) scale(.6); }
+  35% { opacity: .55; }
+  100% { opacity: 0; transform: translateY(-34px) scale(1.35); }
+}
+
 /* Tôn trọng prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   *,

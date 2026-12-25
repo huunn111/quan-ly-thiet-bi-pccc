@@ -71,9 +71,33 @@ export function b64urlDecode<T>(s: string): T | null {
   }
 }
 
-export function vnMonth(date: Date | string = new Date()): string {
+/** Ngày giờ Việt Nam dạng YYYY-MM-DD */
+export function vnYmd(date: Date | string = new Date()): string {
   const d = typeof date === 'string' ? new Date(date) : date;
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit' }).format(d);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
+/** Tháng lịch YYYY-MM theo giờ Việt Nam (dùng khi quy đổi dữ liệu cũ Google Sheets tự đổi kiểu ngày). */
+export function vnCalendarMonth(date: Date | string = new Date()): string {
+  return vnYmd(date).slice(0, 7);
+}
+
+/** Kỳ kiểm tra YYYY-MM: từ ngày 15/MM đến hết ngày 14/MM+1 (ngày < 15 thuộc kỳ tháng trước). */
+export function vnMonth(date: Date | string = new Date()): string {
+  const [y, m, d] = vnYmd(date).split('-').map(Number);
+  let yy = y, mm = m;
+  if (d < 15) { mm -= 1; if (mm < 1) { mm = 12; yy -= 1; } }
+  return `${yy}-${String(mm).padStart(2, '0')}`;
+}
+
+/** Khoảng ngày của kỳ YYYY-MM: 15/MM/YYYY – 14/MM+1/YYYY */
+export function periodRange(period?: string | null): { start: string; end: string } | null {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(period || ''));
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]);
+  const ny = mo === 12 ? y + 1 : y, nm = mo === 12 ? 1 : mo + 1;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return { start: `15/${pad(mo)}/${y}`, end: `14/${pad(nm)}/${ny}` };
 }
 
 /** Kỳ (YYYY-MM, hoặc chuỗi ngày/ISO do Google Sheets tự đổi) → hiển thị MM/YYYY */
@@ -84,7 +108,7 @@ export function formatPeriod(period?: string | null): string {
   if (m && s.length <= 10) return `${m[2]}/${m[1]}`;
   const d = new Date(s);
   if (!isNaN(d.getTime())) {
-    const ym = vnMonth(d);
+    const ym = vnCalendarMonth(d);
     const k = /^(\d{4})-(\d{2})$/.exec(ym);
     if (k) return `${k[2]}/${k[1]}`;
   }
@@ -97,9 +121,9 @@ export function formatPeriodLabel(period?: string | null): string {
   return v === '—' ? v : `Tháng ${v}`;
 }
 
-/** Chu kỳ bảo dưỡng mặc định (tháng) — tham khảo QCVN 10:2025/BCA & TCVN 7435-2 (tùy chỉnh trong Cấu hình) */
+/** Chu kỳ bảo dưỡng chuyên sâu / nạp sạc mặc định (tháng) — theo bảng quy định PCCC (QCVN 10:2025/BCA, TCVN 7435-2) */
 export const DEFAULT_CYCLES: Record<string, number> = {
-  'bột': 12, 'CO2': 60, 'hộp cứu hỏa': 12, 'đèn EXIT': 12, 'chiếu sáng sự cố': 12, 'trang thiết bị cá nhân': 12,
+  'bột': 60, 'CO2': 60, 'hộp cứu hỏa': 12, 'đèn EXIT': 12, 'chiếu sáng sự cố': 12, 'trang thiết bị cá nhân': 12,
 };
 
 /** Chọn chu kỳ bảo dưỡng (tháng) theo tên thiết bị / nhóm thiết bị */

@@ -3,7 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp, hasValidAuthFor } from '../state/AppContext';
 import { callApi, errorMessage } from '../lib/api';
 import { parseQrText, readDParamFromLocation } from '../lib/qr';
-import { currentAppBase, isLocalhostBase, formatDateTime } from '../lib/utils';
+import { currentAppBase, isLocalhostBase, normalizeApiUrl } from '../lib/utils';
+import type { Workspace } from '../types';
 import { AppShell } from '../components/Layout';
 import { QrScanner } from '../components/QrScanner';
 import { InstallGuide } from '../components/InstallGuide';
@@ -33,7 +34,8 @@ export default function ConnectPage() {
 
   const [panel, setPanel] = useState<'none' | 'connect' | 'setup'>('none');
   const [scanning, setScanning] = useState(false);
-  const [paste, setPaste] = useState('');
+  const [tenantCode, setTenantCode] = useState('');
+  const [serverUrl, setServerUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -75,6 +77,51 @@ export default function ConnectPage() {
       nav(hasValidAuthFor(ws.workspace_id) ? '/' : '/login', { replace: true });
     } catch (e) {
       setError(`Không kết nối được: ${errorMessage(e)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const finishConnect = (ws: Workspace) => {
+    switchWorkspace(ws.workspace_id);
+    hapticTap();
+    nav(hasValidAuthFor(ws.workspace_id) ? '/' : '/login', { replace: true });
+  };
+
+  // Kết nối bằng mã công trình (tenant_id): tìm trong công trình đã lưu hoặc hỏi các máy chủ đã biết
+  const connectByTenant = async () => {
+    setError('');
+    setInfo('');
+    const raw = tenantCode.trim();
+    if (!raw) return;
+    if (/https?:\/\//i.test(raw) || raw.includes('#/connect')) { await connectWith(raw); return; }
+    const tid = raw.toUpperCase();
+    setBusy(true);
+    try {
+      const saved = workspaces.find((w) => String(w.tenant_id).toUpperCase() === tid);
+      if (saved) { finishConnect(saved); return; }
+      const srv = normalizeApiUrl(serverUrl);
+      const urls = Array.from(new Set<string>([
+        ...(srv ? [srv] : []),
+        ...(current ? [current.api_url] : []),
+        ...workspaces.map((w) => w.api_url),
+      ]));
+      for (const url of urls) {
+        try {
+          const p = await callApi<PingResult>(url, 'ping');
+          if (String(p.tenant_id).toUpperCase() === tid) {
+            const ws = addWorkspace({
+              api_url: url,
+              tenant_id: p.tenant_id,
+              org_name: p.organization_name || '',
+              app_base_url: isLocalhostBase(currentAppBase()) ? (current?.app_base_url || '') : currentAppBase(),
+            });
+            finishConnect(ws);
+            return;
+          }
+        } catch { /* thử máy chủ kế tiếp */ }
+      }
+      setError(`Không tìm thấy công trình có mã "${tid}" trên máy này. Hãy quét QR kết nối công trình do Chủ công trình chia sẻ, hoặc nhập địa chỉ máy chủ Web App ở mục bên dưới rồi thử lại.`);
     } finally {
       setBusy(false);
     }
@@ -157,7 +204,7 @@ export default function ConnectPage() {
         <>
           <div className="mb-4 grid gap-2">
             <button type="button" className="btn-primary w-full" onClick={() => { setPanel('connect'); setScanning(true); setError(''); }}>
-              Quét QR kết nối / Dán liên kết kết nối
+              Quét QR kết nối / Nhập mã công trình
             </button>
             <button type="button" className="btn-dark w-full" onClick={() => { setPanel('setup'); setError(''); setPing(null); }}>
               Thiết lập công trình mới (Chủ công trình — Owner)
@@ -197,7 +244,7 @@ export default function ConnectPage() {
       {panel === 'connect' ? (
         <div className="panel p-3">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-bold text-pccc-ink">Quét QR Kết nối Công trình</h2>
+            <h2 className="font-bold text-pccc-ink">Quét QR / Nhập mã công trình</h2>
             <button type="button" className="tap min-h-[44px] px-2 text-sm text-slate-600" onClick={() => { setPanel('none'); setScanning(false); setError(''); }}>Đóng</button>
           </div>
           {error ? <Alert className="mb-3">{error}</Alert> : null}
@@ -210,7 +257,7 @@ export default function ConnectPage() {
                   if (!parsed || parsed.type !== 'connect' || !parsed.api_url) {
                     setError(parsed && parsed.type === 'card'
                       ? 'Đây là QR tem thiết bị, không phải QR Kết nối Công trình. Hãy nhờ Chủ công trình (Owner) chia sẻ mã QR Kết nối.'
-                      : 'Mã QR không hợp lệ. Hãy quét mã QR Kết nối Công trình do Chủ công trình (Owner) chia sẻ, hoặc dán liên kết bên dưới.');
+                      : 'Mã QR không hợp lệ. Hãy quét mã QR Kết nối Công trình do Chủ công trình (Owner) chia sẻ, hoặc nhập mã công trình bên dưới.');
                     return;
                   }
                   setError('');
@@ -223,11 +270,18 @@ export default function ConnectPage() {
           ) : (
             <button type="button" className="btn-ghost mb-3 w-full" onClick={() => { setError(''); setScanning(true); }}>{busy ? 'Đang kết nối…' : 'Mở lại camera quét QR'}</button>
           )}
-          <label className="label mt-3" htmlFor="paste-connect">Hoặc dán liên kết kết nối / URL Web App (kết thúc bằng /exec)</label>
-          <textarea id="paste-connect" className="field min-h-[84px] font-mono text-xs" value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="https://...github.io/.../#/connect?d=... hoặc https://script.google.com/macros/s/.../exec" />
-          <button type="button" className="btn-primary mt-2 w-full" disabled={busy || !paste.trim()} onClick={() => connectWith(paste)}>
-            {busy ? <Spinner /> : null} Kết nối
-          </button>
+          <label className="label mt-3" htmlFor="tenant-connect">Hoặc nhập / dán mã công trình (tenant_id)</label>
+          <div className="flex gap-2">
+            <input id="tenant-connect" className="field font-mono uppercase" value={tenantCode} onChange={(e) => setTenantCode(e.target.value)} placeholder="VD: T-2R3P2X" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+            <button type="button" className="btn-primary shrink-0 px-4" disabled={busy || !tenantCode.trim()} onClick={connectByTenant}>
+              {busy ? <Spinner /> : null} Kết nối
+            </button>
+          </div>
+          <details className="mt-3 rounded-lg border border-pccc-line bg-slate-50 p-2.5 text-xs text-slate-600">
+            <summary className="cursor-pointer font-semibold text-pccc-ink2">Chưa kết nối được bằng mã công trình?</summary>
+            <p className="mt-2">Nhập địa chỉ máy chủ Web App (Google Apps Script) của công trình — dùng cùng mã công trình ở trên:</p>
+            <input id="server-url" className="field mt-1.5 font-mono text-xs" value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} placeholder="https://script.google.com/macros/s/.../exec" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+          </details>
         </div>
       ) : null}
 

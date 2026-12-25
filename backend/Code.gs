@@ -97,8 +97,22 @@ function todayVn_() {
   return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
 }
 
+/** Kỳ kiểm tra YYYY-MM theo quy ước: từ ngày 15/MM đến hết ngày 14/MM+1 (giờ Việt Nam). */
+function vnPeriodOf_(dateOrIso) {
+  var d = parseDate_(dateOrIso);
+  if (!d) return '';
+  var y = Number(Utilities.formatDate(d, TZ, 'yyyy'));
+  var m = Number(Utilities.formatDate(d, TZ, 'MM'));
+  var day = Number(Utilities.formatDate(d, TZ, 'dd'));
+  if (day < 15) {
+    m -= 1;
+    if (m < 1) { m = 12; y -= 1; }
+  }
+  return y + '-' + (m < 10 ? '0' + m : String(m));
+}
+
 function currentMonthVn_() {
-  return Utilities.formatDate(new Date(), TZ, 'yyyy-MM');
+  return vnPeriodOf_(new Date());
 }
 
 function daysBetween_(fromYmd, toYmd) {
@@ -342,7 +356,7 @@ function setup(tenantArg) {
     setup_code_salt: codeSalt,
     owner_activated_at: '',
     expiry_warning_days: 90,
-    recharge_cycle_months: JSON.stringify({ 'bột': 12, 'CO2': 60, 'hộp cứu hỏa': 12, 'đèn EXIT': 12, 'chiếu sáng sự cố': 12, 'trang thiết bị cá nhân': 12 }),
+    recharge_cycle_months: JSON.stringify({ 'bột': 60, 'CO2': 60, 'hộp cứu hỏa': 12, 'đèn EXIT': 12, 'chiếu sáng sự cố': 12, 'trang thiết bị cá nhân': 12 }),
     require_paper_card_sign: false,
     duty_positions: dutyPositions,
     schema_version: SCHEMA_VERSION,

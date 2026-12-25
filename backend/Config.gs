@@ -1,7 +1,7 @@
 /**
  * Config.gs — Cấu hình công trình, quản lý tài khoản, Admin PIN, AuditLogs, Factory Reset, Backup.
  */
-var DEFAULT_RECHARGE_CYCLES = { 'bột': 12, 'CO2': 60, 'hộp cứu hỏa': 12, 'đèn EXIT': 12, 'chiếu sáng sự cố': 12, 'trang thiết bị cá nhân': 12 };
+var DEFAULT_RECHARGE_CYCLES = { 'bột': 60, 'CO2': 60, 'hộp cứu hỏa': 12, 'đèn EXIT': 12, 'chiếu sáng sự cố': 12, 'trang thiết bị cá nhân': 12 };
 var DEFAULT_DUTY_POSITIONS = [
   { code: 'DKTT', name: 'Điều khiển trung tâm', sub_zones: [{ code: 'DKTT', name: 'ĐKTT' }] },
   { code: 'GM', name: 'Gian máy', sub_zones: [{ code: 'GM1', name: 'TGM 1' }, { code: 'GM2', name: 'TGM 2' }, { code: 'GM3', name: 'TGM 3' }] },
@@ -64,6 +64,7 @@ function getPublicConfig_() {
   var cfg = getConfigMap_();
   return {
     tenant_id: cfg.tenant_id || '',
+    app_base_url: cfg.app_base_url || '',
     organization_name: cfg.organization_name || '',
     department_name: cfg.department_name || '',
     logo_base64: cfg.logo_base64 || '',
@@ -202,15 +203,50 @@ function resetUserPassword_(payload, ctx) {
   });
 }
 
+/** Đổi mã công trình (tenant_id) ở cột tenant_id của các bảng dữ liệu (chỉ dòng đang mang mã cũ). */
+function renameTenantIdInTables_(oldTenant, newTenant) {
+  var names = ['Users', 'Devices', 'Inspections', 'Replacements', 'AuditLogs'];
+  for (var n = 0; n < names.length; n++) {
+    var name = names[n];
+    var col = SHEET_HEADERS[name].indexOf('tenant_id') + 1;
+    if (col < 1) continue;
+    var sh = getSheet_(name);
+    var lastRow = sh.getLastRow();
+    if (lastRow < 2) continue;
+    var rng = sh.getRange(2, col, lastRow - 1, 1);
+    var vals = rng.getValues();
+    var changed = false;
+    for (var i = 0; i < vals.length; i++) {
+      if (String(vals[i][0]) === String(oldTenant)) { vals[i][0] = newTenant; changed = true; }
+    }
+    if (changed) rng.setValues(vals);
+  }
+}
+
 /* ---------------- ACTION: updateConfig ---------------- */
 function updateConfig_(payload, ctx) {
   return withLock_(function () {
     var cfg = getConfigMap_();
     var patch = payload.patch && typeof payload.patch === 'object' ? payload.patch : {};
-    var allowed = ['organization_name', 'department_name', 'logo_base64', 'expiry_warning_days', 'recharge_cycle_months', 'require_paper_card_sign', 'duty_positions'];
+    var allowed = ['tenant_id', 'app_base_url', 'organization_name', 'department_name', 'logo_base64', 'expiry_warning_days', 'recharge_cycle_months', 'require_paper_card_sign', 'duty_positions'];
     var updates = {};
     var changes = {};
 
+    if (patch.tenant_id !== undefined) {
+      var newTenant = str_(patch.tenant_id).toUpperCase();
+      if (!/^[A-Z0-9][A-Z0-9-]{2,23}$/.test(newTenant)) fail_('VALIDATION', 'Mã công trình (tenant_id) phải dài 3–24 ký tự, gồm chữ cái A–Z, số 0–9 và dấu gạch ngang (-).');
+      if (newTenant !== str_(cfg.tenant_id)) {
+        requireAdminPin_(payload.admin_pin);
+        updates.tenant_id = newTenant;
+        changes.tenant_id = { old: cfg.tenant_id || '', new: newTenant };
+      }
+    }
+    if (patch.app_base_url !== undefined) {
+      var appBase = str_(patch.app_base_url);
+      if (appBase && !/^https?:\/\/[^\s]+$/i.test(appBase)) fail_('VALIDATION', 'Địa chỉ ứng dụng phải là URL hợp lệ, VD https://ten.github.io/repo/');
+      updates.app_base_url = appBase;
+      if (appBase !== (cfg.app_base_url || '')) changes.app_base_url = { old: cfg.app_base_url || '', new: appBase };
+    }
     if (patch.organization_name !== undefined) {
       updates.organization_name = str_(patch.organization_name);
       if (updates.organization_name !== (cfg.organization_name || '')) changes.organization_name = { old: cfg.organization_name || '', new: updates.organization_name };
@@ -276,11 +312,15 @@ function updateConfig_(payload, ctx) {
     if (!keys.length && !changes.admin_pin) fail_('VALIDATION', 'Không có thay đổi nào.');
     updates.updated_at = nowIso_();
     setConfigValues_(updates);
+    if (updates.tenant_id) {
+      renameTenantIdInTables_(cfg.tenant_id || '', updates.tenant_id);
+      try { writeSetupInfoFile_(cfg.drive_folder_id || PropertiesService.getScriptProperties().getProperty('PCCC_FOLDER_ID'), updates.tenant_id, '', '', spreadsheetId_(), 'Mã công trình đổi từ ' + (cfg.tenant_id || '') + ' sang ' + updates.tenant_id + ' lúc ' + nowIso_()); } catch (eTen) { /* bỏ qua */ }
+    }
     if (payload.new_admin_pin !== undefined && str_(payload.new_admin_pin) !== '') {
       try { PropertiesService.getScriptProperties().deleteProperty('PCCC_ADMIN_PIN_PLAIN'); } catch (eSp) { /* bỏ qua */ }
-      try { writeSetupInfoFile_(cfg.drive_folder_id || PropertiesService.getScriptProperties().getProperty('PCCC_FOLDER_ID'), cfg.tenant_id || '', '', '', spreadsheetId_(), 'PIN đã được đổi lúc ' + nowIso_()); } catch (eFi) { /* bỏ qua */ }
+      try { writeSetupInfoFile_(cfg.drive_folder_id || PropertiesService.getScriptProperties().getProperty('PCCC_FOLDER_ID'), updates.tenant_id || cfg.tenant_id || '', '', '', spreadsheetId_(), 'PIN đã được đổi lúc ' + nowIso_()); } catch (eFi) { /* bỏ qua */ }
     }
-    audit_('CONFIG', cfg.tenant_id || 'CONFIG', 'UPDATE_CONFIG', ctx.user, str_(payload.reason) || 'Cập nhật cấu hình công trình', changes, cfg.tenant_id);
+    audit_('CONFIG', updates.tenant_id || cfg.tenant_id || 'CONFIG', 'UPDATE_CONFIG', ctx.user, str_(payload.reason) || 'Cập nhật cấu hình công trình', changes, updates.tenant_id || cfg.tenant_id);
     return { config: getPublicConfig_() };
   });
 }

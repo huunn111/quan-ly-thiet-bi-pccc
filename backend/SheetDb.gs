@@ -6,7 +6,7 @@ var SHEET_HEADERS = {
   Config: ['key', 'value'],
   Users: ['id', 'tenant_id', 'username', 'full_name', 'role', 'password_hash', 'password_salt', 'is_active', 'last_login_at', 'created_by', 'created_at', 'updated_at'],
   Devices: ['id', 'tenant_id', 'qr_code_id', 'stt_excel', 'duty_position', 'sub_zone', 'category', 'elevation_section', 'room_corridor', 'location_detail', 'device_code', 'device_name', 'specifications', 'origin_country', 'commissioned_date', 'inspection_stamp_no', 'cabinet_components', 'total_bulbs', 'coordination_note', 'quantity', 'last_recharge_date', 'expiry_date', 'decommissioned_reason', 'decommissioned_at', 'last_inspected_at', 'last_inspected_by', 'last_inspection_month', 'last_inspection_result', 'last_note', 'created_at', 'updated_at'],
-  Inspections: ['id', 'tenant_id', 'device_id', 'qr_code_id', 'duty_position', 'sub_zone', 'category', 'inspection_month', 'captured_at_device', 'synced_at_server', 'inspector_id', 'inspector_name', 'result', 'checklist_details', 'measured_weight_kg', 'yellow_gauge_note', 'cssc_total_bulbs', 'cssc_passed_bulbs', 'cssc_failed_bulbs', 'note', 'evidence_images', 'paper_card_signed', 'voided', 'void_reason', 'voided_by', 'voided_at'],
+  Inspections: ['id', 'tenant_id', 'device_id', 'qr_code_id', 'duty_position', 'sub_zone', 'category', 'inspection_month', 'captured_at_device', 'synced_at_server', 'inspector_id', 'inspector_name', 'result', 'checklist_details', 'measured_weight_kg', 'yellow_gauge_note', 'cssc_total_bulbs', 'cssc_passed_bulbs', 'cssc_failed_bulbs', 'note', 'evidence_images', 'paper_card_signed', 'voided', 'void_reason', 'voided_by', 'voided_at', 'need_refill'],
   Replacements: ['id', 'tenant_id', 'device_id', 'qr_code_id', 'replaced_at', 'confirmed_by_id', 'confirmed_by_name', 'action_type', 'old_specs_snapshot', 'new_specs_snapshot', 'reason', 'evidence_images', 'synced_at_server'],
   AuditLogs: ['id', 'tenant_id', 'created_at', 'entity_type', 'entity_id', 'action', 'actor_id', 'actor_name', 'actor_role', 'reason', 'changes_summary'],
   ImportLogs: ['id', 'created_at', 'actor_id', 'actor_name', 'file_name', 'total_rows', 'created_count', 'updated_count', 'skipped_count', 'error_count', 'error_summary', 'status'],
@@ -81,8 +81,14 @@ function readTable_(name) {
     if (empty) continue;
     var obj = { _row: r + 1 };
     for (var k = 0; k < headers.length; k++) obj[headers[k]] = row[k];
-    if (name === 'Inspections') obj.inspection_month = monthKey_(obj.inspection_month);
-    if (name === 'Devices') obj.last_inspection_month = monthKey_(obj.last_inspection_month);
+    if (name === 'Inspections') {
+      var capAt = parseDate_(obj.captured_at_device);
+      obj.inspection_month = capAt ? vnPeriodOf_(capAt) : monthKey_(obj.inspection_month);
+    }
+    if (name === 'Devices') {
+      var lastAt = parseDate_(obj.last_inspected_at);
+      obj.last_inspection_month = lastAt ? vnPeriodOf_(lastAt) : monthKey_(obj.last_inspection_month);
+    }
     out.push(obj);
   }
   return out;

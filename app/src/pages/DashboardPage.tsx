@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp, canManage } from '../state/AppContext';
 import { callWorkspace, errorMessage } from '../lib/api';
-import { vnMonth, formatPeriod, formatPeriodLabel, cn } from '../lib/utils';
+import { vnMonth, formatPeriod, formatPeriodLabel, periodRange, cn } from '../lib/utils';
 import type { DashboardData, Device } from '../types';
 import { AppShell } from '../components/Layout';
 import { Alert, LoadingBlock, ResultBadge, StatusBadge } from '../components/ui';
@@ -90,32 +90,36 @@ export default function DashboardPage() {
     if (kpi === 'TOTAL') list = list.filter((d) => d.computed_status !== 'DECOMMISSIONED');
     if (kpi === 'INSPECTED') list = list.filter((d) => d.computed_status !== 'DECOMMISSIONED' && d.inspected_in_period);
     if (kpi === 'UNINSPECTED') list = list.filter((d) => d.computed_status !== 'DECOMMISSIONED' && !d.inspected_in_period);
-    if (kpi === 'RECHARGE') list = list.filter((d) => d.category === 'BINH_CHUA_CHAY' && (d.computed_status === 'EXPIRED' || d.computed_status === 'EXPIRING_SOON'));
-    if (kpi === 'REPLACEMENT') list = list.filter((d) => d.computed_status === 'DEFECTIVE' || (d.computed_status === 'EXPIRED' && d.category !== 'BINH_CHUA_CHAY'));
+    if (kpi === 'RECHARGE') list = list.filter((d) => d.computed_status !== 'DECOMMISSIONED' && !!d.needs_refill);
+    if (kpi === 'REPLACEMENT') list = list.filter((d) => d.computed_status !== 'DECOMMISSIONED' && !!d.needs_replacement);
     const q = search.trim().toLowerCase();
     if (q) list = list.filter((d) => [d.qr_code_id, d.device_code, d.device_name, d.location_detail, d.room_corridor].join(' ').toLowerCase().includes(q));
     return list;
   }, [devices, kpi, search]);
 
   const isCurrent = period === vnMonth();
+  const range = periodRange(period);
 
   const cards: Array<{ key: KpiKey; title: string; value: number; sub?: string; tone: string; icon: string }> = data
     ? [
         { key: 'TOTAL', title: 'Tổng số thiết bị PCCC', value: data.total, sub: 'Đang quản lý (chưa thu hồi)', tone: 'border-slate-400 bg-white', icon: '◆' },
         { key: 'INSPECTED', title: 'Đã kiểm tra trong kỳ', value: data.inspected, sub: `Đạt ${data.passed} • Không đạt ${data.failed}`, tone: 'border-pccc-green bg-pccc-greenSoft/60', icon: '✔' },
         { key: 'UNINSPECTED', title: 'Chưa kiểm tra trong kỳ', value: data.uninspected, sub: 'Cần quét QR kiểm tra', tone: 'border-pccc-amber bg-pccc-amberSoft/60', icon: '◷' },
-        { key: 'RECHARGE', title: 'Cần nạp sạc bổ sung', value: data.need_recharge, sub: 'Bình chữa cháy hết hạn / sắp hạn', tone: 'border-pccc-amber bg-white', icon: '▲' },
-        { key: 'REPLACEMENT', title: 'Cần thay thế / Sửa chữa', value: data.need_replacement, sub: 'Không đạt hoặc hết hạn', tone: 'border-pccc-red bg-pccc-redSoft/60', icon: '✖' },
+        { key: 'RECHARGE', title: 'Cần nạp/sạc bổ sung', value: data.need_recharge, sub: 'Bình chữa cháy cần nạp/sạc bổ sung', tone: 'border-pccc-amber bg-white', icon: '▲' },
+        { key: 'REPLACEMENT', title: 'Cần thay thế / Bảo dưỡng / Bảo dưỡng chuyên sâu', value: data.need_replacement, sub: 'Không đạt hoặc đến hạn bảo dưỡng chuyên sâu', tone: 'border-pccc-red bg-pccc-redSoft/60', icon: '✖' },
       ]
     : [];
 
   return (
-    <AppShell title="Tổng quan kiểm tra" subtitle={`Kỳ kiểm tra: tháng ${formatPeriod(period)} (giờ Việt Nam)`}>
+    <AppShell title="Tổng quan kiểm tra" subtitle={`Kỳ ${formatPeriodLabel(period)}${range ? `: ${range.start} – ${range.end}` : ''} (giờ Việt Nam)`}>
       {error ? <Alert className="mb-3">{error}</Alert> : null}
 
       <div className="mb-3 flex items-center justify-between gap-2">
         <button type="button" className="btn-ghost min-h-[44px] px-3" onClick={() => setPeriod((p) => addMonths(p, -1))} aria-label="Kỳ trước">‹ Kỳ trước</button>
-        <div className="text-center text-sm font-bold text-pccc-ink">{formatPeriodLabel(period)}</div>
+        <div className="text-center">
+          <div className="text-sm font-bold text-pccc-ink">{formatPeriodLabel(period)}</div>
+          {range ? <div className="text-[11px] font-medium text-slate-500">{range.start} – {range.end}</div> : null}
+        </div>
         <button type="button" className="btn-ghost min-h-[44px] px-3" onClick={() => setPeriod((p) => addMonths(p, 1))} aria-label="Kỳ sau">Kỳ sau ›</button>
       </div>
       {!isCurrent ? (

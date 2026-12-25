@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { callApi, errorMessage } from '../lib/api';
 import { b64urlDecode, formatDate, formatDateTime, formatPeriodLabel, daysUntil, cn } from '../lib/utils';
 import { readDParamFromLocation } from '../lib/qr';
@@ -16,6 +16,7 @@ interface CardParams {
 /** Thẻ theo dõi điện tử công khai — KHÔNG cần đăng nhập (§4.4, §6.2) */
 export default function CardPage() {
   const loc = useLocation();
+  const nav = useNavigate();
   const d = readDParamFromLocation(loc.search, loc.hash);
   const parsed = d ? b64urlDecode<CardParams>(d) : null;
   const [card, setCard] = useState<PublicCardData | null>(null);
@@ -45,17 +46,23 @@ export default function CardPage() {
   }
 
   const org = card?.organization_name || 'Thẻ theo dõi thiết bị PCCC';
+  const closeCard = () => {
+    if (loc.key && loc.key !== 'default') nav(-1);
+    else if (window.opener) window.close();
+    else nav('/');
+  };
 
   return (
     <div className="min-h-full bg-pccc-ink pb-6 text-white">
       <header className="border-b border-white/15 px-4 pb-4 pt-5">
-        <div className="mx-auto flex max-w-md items-center gap-3">
-          {card?.logo_base64 ? <img src={card.logo_base64} alt="Logo" className="h-12 w-12 rounded-lg bg-white object-contain p-1" /> : <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-pccc-red text-2xl" aria-hidden>🔥</div>}
-          <div className="min-w-0">
+        <div className="mx-auto flex max-w-md items-start gap-3">
+          {card?.logo_base64 ? <img src={card.logo_base64} alt="Logo" className="h-12 w-12 shrink-0 rounded-lg bg-white object-contain p-1" /> : <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-pccc-red text-2xl" aria-hidden>🔥</div>}
+          <div className="min-w-0 flex-1">
             <div className="text-[11px] font-semibold uppercase tracking-widest text-pccc-amber">Thẻ theo dõi điện tử PCCC</div>
             <h1 className="truncate text-lg font-extrabold leading-tight">{org}</h1>
             {card?.department_name ? <div className="truncate text-xs text-slate-300">{card.department_name}</div> : null}
           </div>
+          <button type="button" onClick={closeCard} className="tap min-h-[44px] shrink-0 border border-white/30 bg-white/10 px-3 text-xs font-bold text-white" aria-label="Đóng thẻ điện tử và quay lại ứng dụng">✕ Đóng</button>
         </div>
       </header>
 
@@ -106,7 +113,7 @@ export default function CardPage() {
                 <InfoRow label="Ngày đưa vào sử dụng" value={card.commissioned_date ? formatDate(card.commissioned_date) : ''} />
                 <InfoRow label="Số tem kiểm định" value={card.inspection_stamp_no} mono />
                 <InfoRow label="Ngày nạp sạc gần nhất" value={card.last_recharge_date ? formatDate(card.last_recharge_date) : ''} />
-                <InfoRow label="Hạn sử dụng / nạp sạc" value={card.expiry_date ? formatDate(card.expiry_date) : ''} />
+                <InfoRow label="Hạn sử dụng / bảo dưỡng chuyên sâu" value={card.expiry_date ? formatDate(card.expiry_date) : ''} />
                 <InfoRow label="Kiểm tra gần nhất" value={card.last_inspected_at ? `${formatDateTime(card.last_inspected_at)} — ${card.last_inspected_by || ''}` : 'Chưa kiểm tra'} />
               </div>
             </div>

@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { useApp, canManage, isOwner } from '../state/AppContext';
 import { callWorkspace, errorMessage } from '../lib/api';
 import { ROLE_LABELS } from '../data/checklists';
-import { formatDateTime } from '../lib/utils';
+import { cn, currentAppBase, formatDateTime, isLocalhostBase } from '../lib/utils';
+import { buildConnectUrl } from '../lib/qr';
 import { AppShell } from '../components/Layout';
 import { Alert, Footer, InfoRow, Spinner } from '../components/ui';
 import { PasswordField } from '../components/PasswordField';
+import { QrImage } from '../components/QrImage';
 
 export default function SettingsPage() {
   const nav = useNavigate();
@@ -17,8 +19,19 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [qrWsId, setQrWsId] = useState('');
 
   const pending = sync.inspections + sync.images + sync.replacements;
+
+  const connectUrlOf = (w: { workspace_id?: string; api_url: string; tenant_id: string; org_name?: string; app_base_url?: string }) => {
+    const cfgBase = config?.app_base_url && w.workspace_id === current?.workspace_id ? config.app_base_url : '';
+    const base = cfgBase || w.app_base_url || (!isLocalhostBase(currentAppBase()) ? currentAppBase() : '');
+    return base ? buildConnectUrl(base, { api_url: w.api_url, tenant_id: w.tenant_id, org_name: w.org_name || '' }) : '';
+  };
+  const copyText = async (text: string, label: string) => {
+    try { await navigator.clipboard.writeText(text); setError(''); setNotice(label); }
+    catch { setNotice(''); setError('Không sao chép được. Hãy bấm giữ và sao chép thủ công.'); }
+  };
 
   const changePw = async () => {
     if (!current) return;
@@ -84,12 +97,24 @@ export default function SettingsPage() {
           <InfoRow label="Mã công trình (tenant_id)" value={current.tenant_id} mono />
           <InfoRow label="Mã vùng dữ liệu offline" value={current.workspace_id} mono />
           <InfoRow label="Địa chỉ máy chủ (API — Apps Script)" value={current.api_url} mono />
-          <InfoRow label="Địa chỉ ứng dụng" value={current.app_base_url || '—'} mono />
+          <InfoRow label="Địa chỉ ứng dụng" value={config?.app_base_url || current.app_base_url || '—'} mono />
           {config?.forward_api_url ? <InfoRow label="Đang chuyển tiếp tới" value={<span className="text-pccc-amberDark">{config.forward_api_url} (máy chủ cũ chuyển tiếp sang nhà lưu trữ mới)</span>} mono /> : null}
           <InfoRow label="Kết nối mạng" value={online ? 'Trực tuyến' : 'Ngoại tuyến — dữ liệu được lưu chờ gửi'} />
           <InfoRow label="Đồng bộ lần cuối" value={sync.lastSyncAt ? formatDateTime(sync.lastSyncAt) : '—'} />
           <InfoRow label="Hàng đợi chờ gửi" value={`${sync.inspections} kiểm tra • ${sync.images} ảnh • ${sync.replacements} thay mới/nạp sạc${sync.errors ? ` • ${sync.errors} lỗi` : ''}`} />
           {sync.lastError ? <Alert tone="warn" className="mt-2">{sync.lastError}</Alert> : null}
+          {(() => {
+            const url = connectUrlOf(current);
+            if (!url) return <Alert tone="warn" className="mt-2">Chưa có địa chỉ ứng dụng (app_base_url) để tạo mã QR kết nối công trình.</Alert>;
+            return (
+              <div className="mt-3 flex flex-col items-center gap-1.5 rounded-lg border border-pccc-line bg-slate-50 p-3">
+                <QrImage text={url} size={196} className="rounded-lg bg-white p-1" />
+                <div className="text-center text-xs font-bold text-pccc-ink2">Mã QR kết nối công trình hiện tại</div>
+                <div className="text-center text-[11px] text-slate-500">Thiết bị khác quét mã này để kết nối công trình (cần tài khoản do Owner cấp).</div>
+                <button type="button" className="btn-ghost mt-1 min-h-[40px] px-3 text-xs" onClick={() => copyText(url, 'Đã sao chép liên kết kết nối công trình.')}>Sao chép liên kết kết nối</button>
+              </div>
+            );
+          })()}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" className="btn-dark" disabled={sync.syncing || !online} onClick={() => { runSync().then(() => refreshSync()); }}>{sync.syncing ? <Spinner /> : null} Đồng bộ ngay</button>
             <button type="button" className="btn-ghost" onClick={() => nav('/connect')}>Đổi / thêm công trình</button>
@@ -118,15 +143,34 @@ export default function SettingsPage() {
         <section className="panel mb-3 p-3">
           <h2 className="mb-2 text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Công trình đã kết nối trên máy ({workspaces.length})</h2>
           <div className="space-y-2">
-            {workspaces.map((w) => (
-              <div key={w.workspace_id} className="flex items-center justify-between gap-2 rounded-lg border border-pccc-line p-2.5">
-                <button type="button" className="min-w-0 flex-1 text-left" onClick={() => { if (w.workspace_id !== current?.workspace_id) { switchWorkspace(w.workspace_id); setNotice(`Đã chuyển sang công trình ${w.org_name || w.tenant_id}.`); } }}>
-                  <div className="truncate text-sm font-bold text-pccc-ink">{w.org_name || w.tenant_id}{w.workspace_id === current?.workspace_id ? ' (đang dùng)' : ''}</div>
-                  <div className="mono truncate text-[11px] text-slate-500">{w.tenant_id} • {w.workspace_id}</div>
-                </button>
-                {w.workspace_id !== current?.workspace_id ? <button type="button" className="tap min-h-[44px] shrink-0 px-2 text-xs font-semibold text-pccc-redDark" onClick={() => doRemove(w.workspace_id, w.org_name)}>Gỡ</button> : null}
-              </div>
-            ))}
+            {workspaces.map((w) => {
+              const url = connectUrlOf(w);
+              const open = qrWsId === w.workspace_id;
+              return (
+                <div key={w.workspace_id} className={cn('rounded-lg border p-2.5', open ? 'border-pccc-ink' : 'border-pccc-line')}>
+                  <div className="flex items-center justify-between gap-2">
+                    <button type="button" className="min-w-0 flex-1 text-left" onClick={() => { if (w.workspace_id !== current?.workspace_id) { switchWorkspace(w.workspace_id); setNotice(`Đã chuyển sang công trình ${w.org_name || w.tenant_id}.`); } }}>
+                      <div className="truncate text-sm font-bold text-pccc-ink">{w.org_name || w.tenant_id}{w.workspace_id === current?.workspace_id ? ' (đang dùng)' : ''}</div>
+                      <div className="mono truncate text-[11px] text-slate-500">{w.tenant_id} • {w.workspace_id}</div>
+                    </button>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button type="button" className="btn-ghost min-h-[44px] px-2.5 text-xs" aria-expanded={open} onClick={() => setQrWsId(open ? '' : w.workspace_id)}>Mã QR</button>
+                      {w.workspace_id !== current?.workspace_id ? <button type="button" className="tap min-h-[44px] shrink-0 px-2 text-xs font-semibold text-pccc-redDark" onClick={() => doRemove(w.workspace_id, w.org_name)}>Gỡ</button> : null}
+                    </div>
+                  </div>
+                  {open ? (
+                    url ? (
+                      <div className="mt-2 flex flex-col items-center gap-1.5 rounded-lg border border-pccc-line bg-slate-50 p-3">
+                        <QrImage text={url} size={180} className="rounded-lg bg-white p-1" />
+                        <div className="text-center text-xs font-bold text-pccc-ink2">Mã QR kết nối: {w.org_name || w.tenant_id}</div>
+                        <div className="text-center text-[11px] text-slate-500">Chia sẻ cho NVVH / Co-Admin quét để kết nối công trình này.</div>
+                        <button type="button" className="btn-ghost mt-1 min-h-[40px] px-3 text-xs" onClick={() => copyText(url, 'Đã sao chép liên kết kết nối công trình.')}>Sao chép liên kết kết nối</button>
+                      </div>
+                    ) : <Alert tone="warn" className="mt-2">Chưa có địa chỉ ứng dụng (app_base_url) của công trình này để tạo mã QR.</Alert>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         </section>
       ) : null}

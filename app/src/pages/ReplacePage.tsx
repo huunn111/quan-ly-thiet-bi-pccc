@@ -183,7 +183,7 @@ export default function ReplacePage() {
           <div><label className="label" htmlFor="rp-stamp">Số tem kiểm định PCCC</label><input id="rp-stamp" className="field font-mono" value={form.inspection_stamp_no} onChange={(e) => setForm({ ...form, inspection_stamp_no: e.target.value })} /></div>
           <div><label className="label" htmlFor="rp-last">Ngày nạp sạc gần nhất</label><input id="rp-last" type="date" max={todayVnYmd()} className="field" value={form.last_recharge_date} onChange={(e) => setForm({ ...form, last_recharge_date: e.target.value })} /></div>
           <div>
-            <label className="label" htmlFor="rp-exp">Hạn sử dụng / nạp sạc</label>
+            <label className="label" htmlFor="rp-exp">Hạn sử dụng / bảo dưỡng chuyên sâu</label>
             <input id="rp-exp" type="date" className="field" value={form.expiry_date} onChange={(e) => setForm({ ...form, expiry_date: e.target.value })} />
             {cycleMonths > 0 ? (
               <button type="button" className="mt-1 text-xs font-semibold text-pccc-redDark underline" onClick={suggestExpiry}>

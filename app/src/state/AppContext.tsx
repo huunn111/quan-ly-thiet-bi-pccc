@@ -32,6 +32,7 @@ interface AppContextValue {
   removeWorkspace: (workspaceId: string) => void;
   switchWorkspace: (workspaceId: string) => void;
   setAuthFor: (ws: Workspace, auth: AuthState | null) => void;
+  updateWorkspaceTenant: (workspaceId: string, tenantId: string) => void;
   setUser: (u: User) => void;
   updateConfigCache: (cfg: AppConfig) => void;
   refreshMe: () => Promise<void>;
@@ -131,6 +132,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch { /* bỏ qua */ }
     if (currentRef.current && currentRef.current.workspace_id === ws.workspace_id) setAuth(next);
   }, []);
+
+  const updateWorkspaceTenant = useCallback((workspaceId: string, tenantId: string) => {
+    const list = readJson<Workspace[]>(LS_WS, []).map((w) => (w.workspace_id === workspaceId ? { ...w, tenant_id: tenantId } : w));
+    persistWorkspaces(list);
+  }, [persistWorkspaces]);
 
   const setUser = useCallback((u: User) => {
     setAuth((prev) => {
@@ -237,7 +243,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const value: AppContextValue = {
     workspaces, current, auth, config, sync, ready, online,
-    addWorkspace, removeWorkspace, switchWorkspace, setAuthFor, setUser, updateConfigCache, refreshMe, logout, refreshSync, runSync,
+    addWorkspace, removeWorkspace, switchWorkspace, setAuthFor, updateWorkspaceTenant, setUser, updateConfigCache, refreshMe, logout, refreshSync, runSync,
   };
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

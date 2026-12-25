@@ -52,7 +52,7 @@ export default function DeviceDetailPage() {
   }
 
   const d = detail.device;
-  const appBase = current?.app_base_url || currentAppBase();
+  const appBase = config?.app_base_url || current?.app_base_url || currentAppBase();
   const days = daysUntil(d.expiry_date);
   const decommissioned = !!d.decommissioned_at;
 
@@ -168,9 +168,6 @@ export default function DeviceDetailPage() {
         {canManage(role) && !decommissioned ? (
           <button type="button" className="btn-dark" onClick={() => nav(`/replace/${encodeURIComponent(d.id)}`)}>Thay mới / Nạp sạc</button>
         ) : null}
-        {canManage(role) ? (
-          <button type="button" className="btn-ghost" onClick={() => nav(`/admin?tab=edit&device=${encodeURIComponent(d.qr_code_id)}`)}>Sửa thông tin</button>
-        ) : null}
         <button type="button" className="btn-ghost" onClick={printSingle}>Tải tem PNG</button>
         <button type="button" className="btn-ghost" onClick={printPdf}>In tem PDF</button>
         {canManage(role) && !decommissioned ? (
@@ -192,7 +189,7 @@ export default function DeviceDetailPage() {
         <InfoRow label="Ngày đưa vào sử dụng" value={d.commissioned_date ? formatDate(d.commissioned_date) : ''} />
         <InfoRow label="Số tem kiểm định" value={d.inspection_stamp_no} mono />
         <InfoRow label="Ngày nạp sạc gần nhất" value={d.last_recharge_date ? formatDate(d.last_recharge_date) : ''} />
-        <InfoRow label="Hạn sử dụng / nạp sạc" value={d.expiry_date ? formatDate(d.expiry_date) : ''} />
+        <InfoRow label="Hạn sử dụng / bảo dưỡng chuyên sâu" value={d.expiry_date ? formatDate(d.expiry_date) : ''} />
         <InfoRow label="Quy cách kỹ thuật" value={d.specifications} />
         <InfoRow label="Số lượng" value={String(d.quantity || 1)} />
         {d.total_bulbs !== null ? <InfoRow label="Tổng số bóng (CSSC)" value={String(d.total_bulbs)} /> : null}

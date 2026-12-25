@@ -181,8 +181,22 @@ function todayVn_() {
   return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
 }
 
+/** Kỳ kiểm tra YYYY-MM theo quy ước: từ ngày 15/MM đến hết ngày 14/MM+1 (giờ Việt Nam). */
+function vnPeriodOf_(dateOrIso) {
+  var d = parseDate_(dateOrIso);
+  if (!d) return '';
+  var y = Number(Utilities.formatDate(d, TZ, 'yyyy'));
+  var m = Number(Utilities.formatDate(d, TZ, 'MM'));
+  var day = Number(Utilities.formatDate(d, TZ, 'dd'));
+  if (day < 15) {
+    m -= 1;
+    if (m < 1) { m = 12; y -= 1; }
+  }
+  return y + '-' + (m < 10 ? '0' + m : String(m));
+}
+
 function currentMonthVn_() {
-  return Utilities.formatDate(new Date(), TZ, 'yyyy-MM');
+  return vnPeriodOf_(new Date());
 }
 
 function daysBetween_(fromYmd, toYmd) {
@@ -426,7 +440,7 @@ function setup(tenantArg) {
     setup_code_salt: codeSalt,
     owner_activated_at: '',
     expiry_warning_days: 90,
-    recharge_cycle_months: JSON.stringify({ 'bột': 12, 'CO2': 60, 'hộp cứu hỏa': 12, 'đèn EXIT': 12, 'chiếu sáng sự cố': 12, 'trang thiết bị cá nhân': 12 }),
+    recharge_cycle_months: JSON.stringify({ 'bột': 60, 'CO2': 60, 'hộp cứu hỏa': 12, 'đèn EXIT': 12, 'chiếu sáng sự cố': 12, 'trang thiết bị cá nhân': 12 }),
     require_paper_card_sign: false,
     duty_positions: dutyPositions,
     schema_version: SCHEMA_VERSION,
@@ -569,7 +583,7 @@ var SHEET_HEADERS = {
   Config: ['key', 'value'],
   Users: ['id', 'tenant_id', 'username', 'full_name', 'role', 'password_hash', 'password_salt', 'is_active', 'last_login_at', 'created_by', 'created_at', 'updated_at'],
   Devices: ['id', 'tenant_id', 'qr_code_id', 'stt_excel', 'duty_position', 'sub_zone', 'category', 'elevation_section', 'room_corridor', 'location_detail', 'device_code', 'device_name', 'specifications', 'origin_country', 'commissioned_date', 'inspection_stamp_no', 'cabinet_components', 'total_bulbs', 'coordination_note', 'quantity', 'last_recharge_date', 'expiry_date', 'decommissioned_reason', 'decommissioned_at', 'last_inspected_at', 'last_inspected_by', 'last_inspection_month', 'last_inspection_result', 'last_note', 'created_at', 'updated_at'],
-  Inspections: ['id', 'tenant_id', 'device_id', 'qr_code_id', 'duty_position', 'sub_zone', 'category', 'inspection_month', 'captured_at_device', 'synced_at_server', 'inspector_id', 'inspector_name', 'result', 'checklist_details', 'measured_weight_kg', 'yellow_gauge_note', 'cssc_total_bulbs', 'cssc_passed_bulbs', 'cssc_failed_bulbs', 'note', 'evidence_images', 'paper_card_signed', 'voided', 'void_reason', 'voided_by', 'voided_at'],
+  Inspections: ['id', 'tenant_id', 'device_id', 'qr_code_id', 'duty_position', 'sub_zone', 'category', 'inspection_month', 'captured_at_device', 'synced_at_server', 'inspector_id', 'inspector_name', 'result', 'checklist_details', 'measured_weight_kg', 'yellow_gauge_note', 'cssc_total_bulbs', 'cssc_passed_bulbs', 'cssc_failed_bulbs', 'note', 'evidence_images', 'paper_card_signed', 'voided', 'void_reason', 'voided_by', 'voided_at', 'need_refill'],
   Replacements: ['id', 'tenant_id', 'device_id', 'qr_code_id', 'replaced_at', 'confirmed_by_id', 'confirmed_by_name', 'action_type', 'old_specs_snapshot', 'new_specs_snapshot', 'reason', 'evidence_images', 'synced_at_server'],
   AuditLogs: ['id', 'tenant_id', 'created_at', 'entity_type', 'entity_id', 'action', 'actor_id', 'actor_name', 'actor_role', 'reason', 'changes_summary'],
   ImportLogs: ['id', 'created_at', 'actor_id', 'actor_name', 'file_name', 'total_rows', 'created_count', 'updated_count', 'skipped_count', 'error_count', 'error_summary', 'status'],
@@ -644,8 +658,14 @@ function readTable_(name) {
     if (empty) continue;
     var obj = { _row: r + 1 };
     for (var k = 0; k < headers.length; k++) obj[headers[k]] = row[k];
-    if (name === 'Inspections') obj.inspection_month = monthKey_(obj.inspection_month);
-    if (name === 'Devices') obj.last_inspection_month = monthKey_(obj.last_inspection_month);
+    if (name === 'Inspections') {
+      var capAt = parseDate_(obj.captured_at_device);
+      obj.inspection_month = capAt ? vnPeriodOf_(capAt) : monthKey_(obj.inspection_month);
+    }
+    if (name === 'Devices') {
+      var lastAt = parseDate_(obj.last_inspected_at);
+      obj.last_inspection_month = lastAt ? vnPeriodOf_(lastAt) : monthKey_(obj.last_inspection_month);
+    }
     out.push(obj);
   }
   return out;
@@ -1056,7 +1076,7 @@ function changeOwnPassword_(payload, ctx) {
 /**
  * Config.gs — Cấu hình công trình, quản lý tài khoản, Admin PIN, AuditLogs, Factory Reset, Backup.
  */
-var DEFAULT_RECHARGE_CYCLES = { 'bột': 12, 'CO2': 60, 'hộp cứu hỏa': 12, 'đèn EXIT': 12, 'chiếu sáng sự cố': 12, 'trang thiết bị cá nhân': 12 };
+var DEFAULT_RECHARGE_CYCLES = { 'bột': 60, 'CO2': 60, 'hộp cứu hỏa': 12, 'đèn EXIT': 12, 'chiếu sáng sự cố': 12, 'trang thiết bị cá nhân': 12 };
 var DEFAULT_DUTY_POSITIONS = [
   { code: 'DKTT', name: 'Điều khiển trung tâm', sub_zones: [{ code: 'DKTT', name: 'ĐKTT' }] },
   { code: 'GM', name: 'Gian máy', sub_zones: [{ code: 'GM1', name: 'TGM 1' }, { code: 'GM2', name: 'TGM 2' }, { code: 'GM3', name: 'TGM 3' }] },
@@ -1119,6 +1139,7 @@ function getPublicConfig_() {
   var cfg = getConfigMap_();
   return {
     tenant_id: cfg.tenant_id || '',
+    app_base_url: cfg.app_base_url || '',
     organization_name: cfg.organization_name || '',
     department_name: cfg.department_name || '',
     logo_base64: cfg.logo_base64 || '',
@@ -1257,15 +1278,50 @@ function resetUserPassword_(payload, ctx) {
   });
 }
 
+/** Đổi mã công trình (tenant_id) ở cột tenant_id của các bảng dữ liệu (chỉ dòng đang mang mã cũ). */
+function renameTenantIdInTables_(oldTenant, newTenant) {
+  var names = ['Users', 'Devices', 'Inspections', 'Replacements', 'AuditLogs'];
+  for (var n = 0; n < names.length; n++) {
+    var name = names[n];
+    var col = SHEET_HEADERS[name].indexOf('tenant_id') + 1;
+    if (col < 1) continue;
+    var sh = getSheet_(name);
+    var lastRow = sh.getLastRow();
+    if (lastRow < 2) continue;
+    var rng = sh.getRange(2, col, lastRow - 1, 1);
+    var vals = rng.getValues();
+    var changed = false;
+    for (var i = 0; i < vals.length; i++) {
+      if (String(vals[i][0]) === String(oldTenant)) { vals[i][0] = newTenant; changed = true; }
+    }
+    if (changed) rng.setValues(vals);
+  }
+}
+
 /* ---------------- ACTION: updateConfig ---------------- */
 function updateConfig_(payload, ctx) {
   return withLock_(function () {
     var cfg = getConfigMap_();
     var patch = payload.patch && typeof payload.patch === 'object' ? payload.patch : {};
-    var allowed = ['organization_name', 'department_name', 'logo_base64', 'expiry_warning_days', 'recharge_cycle_months', 'require_paper_card_sign', 'duty_positions'];
+    var allowed = ['tenant_id', 'app_base_url', 'organization_name', 'department_name', 'logo_base64', 'expiry_warning_days', 'recharge_cycle_months', 'require_paper_card_sign', 'duty_positions'];
     var updates = {};
     var changes = {};
 
+    if (patch.tenant_id !== undefined) {
+      var newTenant = str_(patch.tenant_id).toUpperCase();
+      if (!/^[A-Z0-9][A-Z0-9-]{2,23}$/.test(newTenant)) fail_('VALIDATION', 'Mã công trình (tenant_id) phải dài 3–24 ký tự, gồm chữ cái A–Z, số 0–9 và dấu gạch ngang (-).');
+      if (newTenant !== str_(cfg.tenant_id)) {
+        requireAdminPin_(payload.admin_pin);
+        updates.tenant_id = newTenant;
+        changes.tenant_id = { old: cfg.tenant_id || '', new: newTenant };
+      }
+    }
+    if (patch.app_base_url !== undefined) {
+      var appBase = str_(patch.app_base_url);
+      if (appBase && !/^https?:\/\/[^\s]+$/i.test(appBase)) fail_('VALIDATION', 'Địa chỉ ứng dụng phải là URL hợp lệ, VD https://ten.github.io/repo/');
+      updates.app_base_url = appBase;
+      if (appBase !== (cfg.app_base_url || '')) changes.app_base_url = { old: cfg.app_base_url || '', new: appBase };
+    }
     if (patch.organization_name !== undefined) {
       updates.organization_name = str_(patch.organization_name);
       if (updates.organization_name !== (cfg.organization_name || '')) changes.organization_name = { old: cfg.organization_name || '', new: updates.organization_name };
@@ -1331,11 +1387,15 @@ function updateConfig_(payload, ctx) {
     if (!keys.length && !changes.admin_pin) fail_('VALIDATION', 'Không có thay đổi nào.');
     updates.updated_at = nowIso_();
     setConfigValues_(updates);
+    if (updates.tenant_id) {
+      renameTenantIdInTables_(cfg.tenant_id || '', updates.tenant_id);
+      try { writeSetupInfoFile_(cfg.drive_folder_id || PropertiesService.getScriptProperties().getProperty('PCCC_FOLDER_ID'), updates.tenant_id, '', '', spreadsheetId_(), 'Mã công trình đổi từ ' + (cfg.tenant_id || '') + ' sang ' + updates.tenant_id + ' lúc ' + nowIso_()); } catch (eTen) { /* bỏ qua */ }
+    }
     if (payload.new_admin_pin !== undefined && str_(payload.new_admin_pin) !== '') {
       try { PropertiesService.getScriptProperties().deleteProperty('PCCC_ADMIN_PIN_PLAIN'); } catch (eSp) { /* bỏ qua */ }
-      try { writeSetupInfoFile_(cfg.drive_folder_id || PropertiesService.getScriptProperties().getProperty('PCCC_FOLDER_ID'), cfg.tenant_id || '', '', '', spreadsheetId_(), 'PIN đã được đổi lúc ' + nowIso_()); } catch (eFi) { /* bỏ qua */ }
+      try { writeSetupInfoFile_(cfg.drive_folder_id || PropertiesService.getScriptProperties().getProperty('PCCC_FOLDER_ID'), updates.tenant_id || cfg.tenant_id || '', '', '', spreadsheetId_(), 'PIN đã được đổi lúc ' + nowIso_()); } catch (eFi) { /* bỏ qua */ }
     }
-    audit_('CONFIG', cfg.tenant_id || 'CONFIG', 'UPDATE_CONFIG', ctx.user, str_(payload.reason) || 'Cập nhật cấu hình công trình', changes, cfg.tenant_id);
+    audit_('CONFIG', updates.tenant_id || cfg.tenant_id || 'CONFIG', 'UPDATE_CONFIG', ctx.user, str_(payload.reason) || 'Cập nhật cấu hình công trình', changes, updates.tenant_id || cfg.tenant_id);
     return { config: getPublicConfig_() };
   });
 }
@@ -1515,6 +1575,23 @@ function timeOf_(iso) {
   return d ? d.getTime() : 0;
 }
 
+/** Thời điểm thay mới / nạp sạc gần nhất theo device_id (ms). */
+function latestReplaceTimeByDevice_(replacements) {
+  var map = {};
+  for (var i = 0; i < replacements.length; i++) {
+    var r = replacements[i];
+    var t = timeOf_(r.replaced_at);
+    if (!map[r.device_id] || t > map[r.device_id]) map[r.device_id] = t;
+  }
+  return map;
+}
+
+/** Thiết bị đang cần nạp/sạc bổ sung: bản ghi kiểm tra chính thức mới nhất có tích cờ và chưa thay mới/nạp sạc sau đó. */
+function needsRefillOf_(latestOfficial, lastReplacementTime) {
+  if (!latestOfficial || !toBool_(latestOfficial.need_refill)) return false;
+  return timeOf_(latestOfficial.captured_at_device) > (lastReplacementTime || 0);
+}
+
 /** Bản ghi chính thức mới nhất (mọi kỳ, không voided) theo device_id. */
 function latestOfficialMap_(inspections) {
   var map = {};
@@ -1578,6 +1655,7 @@ function inspectionOut_(r) {
     note: r.note || '',
     evidence_images: parseJson_(r.evidence_images, []),
     paper_card_signed: toBool_(r.paper_card_signed),
+    need_refill: toBool_(r.need_refill),
     voided: toBool_(r.voided),
     void_reason: r.void_reason || '',
     voided_by: r.voided_by || '',
@@ -1585,7 +1663,7 @@ function inspectionOut_(r) {
   };
 }
 
-function deviceOut_(d, status, inspectedInPeriod, periodResult) {
+function deviceOut_(d, status, inspectedInPeriod, periodResult, needsRefill) {
   var out = {};
   for (var i = 0; i < SHEET_HEADERS.Devices.length; i++) {
     var k = SHEET_HEADERS.Devices[i];
@@ -1599,6 +1677,8 @@ function deviceOut_(d, status, inspectedInPeriod, periodResult) {
   out.computed_status = status;
   out.inspected_in_period = !!inspectedInPeriod;
   out.period_result = periodResult || '';
+  out.needs_refill = !!needsRefill;
+  out.needs_replacement = status === 'DEFECTIVE' || status === 'EXPIRED' || status === 'EXPIRING_SOON';
   return out;
 }
 
@@ -1610,6 +1690,7 @@ function getDashboard_(payload, ctx) {
   var warnDays = getExpiryWarningDays_();
   var devices = readTable_('Devices');
   var inspections = readTable_('Inspections');
+  var replMap = latestReplaceTimeByDevice_(readTable_('Replacements'));
   var latestMap = latestOfficialMap_(inspections);
   var periodMap = officialForPeriodMap_(inspections, period);
 
@@ -1643,8 +1724,8 @@ function getDashboard_(payload, ctx) {
     } else {
       res.uninspected++;
     }
-    if (d.category === 'BINH_CHUA_CHAY' && (status === 'EXPIRED' || status === 'EXPIRING_SOON')) res.need_recharge++;
-    if (status === 'DEFECTIVE' || (status === 'EXPIRED' && d.category !== 'BINH_CHUA_CHAY')) res.need_replacement++;
+    if (needsRefillOf_(latest, replMap[d.id])) res.need_recharge++;
+    if (status === 'DEFECTIVE' || status === 'EXPIRED' || status === 'EXPIRING_SOON') res.need_replacement++;
 
     if (!byPosition[d.duty_position]) {
       byPosition[d.duty_position] = { duty_position: d.duty_position, name: d.duty_position, total: 0, inspected: 0, passed: 0, failed: 0, uninspected: 0 };
@@ -1668,6 +1749,7 @@ function listDevices_(payload, ctx) {
   var warnDays = getExpiryWarningDays_();
   var devices = readTable_('Devices');
   var inspections = readTable_('Inspections');
+  var replMap = latestReplaceTimeByDevice_(readTable_('Replacements'));
   var latestMap = latestOfficialMap_(inspections);
   var periodMap = officialForPeriodMap_(inspections, period);
   var search = str_(filters.search).toLowerCase();
@@ -1693,7 +1775,7 @@ function listDevices_(payload, ctx) {
       var hay = [d.qr_code_id, d.device_code, d.device_name, d.location_detail, d.room_corridor, d.elevation_section].join(' ').toLowerCase();
       if (hay.indexOf(search) < 0) continue;
     }
-    out.push(deviceOut_(d, status, !!off, off ? off.result : ''));
+    out.push(deviceOut_(d, status, !!off, off ? off.result : '', needsRefillOf_(latest, replMap[d.id])));
   }
   out.sort(function (a, b) { return String(a.qr_code_id).localeCompare(String(b.qr_code_id)); });
   return { period: period, total: out.length, devices: out };
@@ -1725,9 +1807,12 @@ function getDevice_(payload, ctx) {
 
   var replacements = readTable_('Replacements');
   var reps = [];
+  var lastReplTime = 0;
   for (var k = 0; k < replacements.length; k++) {
     if (String(replacements[k].device_id) !== String(device.id)) continue;
     var rp = replacements[k];
+    var tRepl = timeOf_(rp.replaced_at);
+    if (tRepl > lastReplTime) lastReplTime = tRepl;
     reps.push({
       id: rp.id, device_id: rp.device_id, qr_code_id: rp.qr_code_id, replaced_at: rp.replaced_at,
       confirmed_by_name: rp.confirmed_by_name, action_type: rp.action_type,
@@ -1739,15 +1824,15 @@ function getDevice_(payload, ctx) {
   }
   reps.sort(function (a, b) { return timeOf_(b.replaced_at) - timeOf_(a.replaced_at); });
 
-  var period = currentMonthVn_();
+  var period = str_(payload.period) || currentMonthVn_();
   var offInPeriod = null;
-  for (var m = 0; m < mine.length; m++) { if (mine[m].inspection_month === period) { offInPeriod = mine[m]; break; } }
+  for (var m = 0; m < mine.length; m++) { if (String(mine[m].inspection_month) === String(period)) { offInPeriod = mine[m]; break; } }
 
   var recent = [];
   for (var n = 0; n < mine.length && n < 12; n++) recent.push(inspectionOut_(mine[n]));
 
   return {
-    device: deviceOut_(device, status, !!offInPeriod, offInPeriod ? offInPeriod.result : ''),
+    device: deviceOut_(device, status, !!offInPeriod, offInPeriod ? offInPeriod.result : '', needsRefillOf_(latest, lastReplTime)),
     inspections: recent,
     total_inspections: mine.length,
     replacements: reps.slice(0, 10),
@@ -1890,7 +1975,7 @@ function upsertDevice_(payload, ctx) {
       };
       appendRow_('Devices', device);
       audit_('DEVICE', device.id, 'CREATE_DEVICE', ctx.user, str_(payload.reason), { qr_code_id: { old: '', new: qr }, device_code: { old: '', new: device.device_code } }, cfg.tenant_id);
-      return { device: deviceOut_(device, 'ACTIVE', false, ''), created: true };
+      return { device: deviceOut_(device, 'ACTIVE', false, '', false), created: true };
     }
 
     // ----- CẬP NHẬT -----
@@ -1914,7 +1999,7 @@ function upsertDevice_(payload, ctx) {
     }
     if (!changedFields.length) {
       var latest0 = latestOfficialMap_(readTable_('Inspections'))[existing.id];
-      return { device: deviceOut_(existing, computeStatus_(existing, latest0 ? latest0.rec : null, todayVn_(), getExpiryWarningDays_()), false, ''), updated: false, unchanged: true };
+      return { device: deviceOut_(existing, computeStatus_(existing, latest0 ? latest0.rec : null, todayVn_(), getExpiryWarningDays_()), false, '', false), updated: false, unchanged: true };
     }
     if (masterChanged.length) {
       requireAdminPin_(payload.admin_pin);
@@ -1924,7 +2009,7 @@ function upsertDevice_(payload, ctx) {
     var action = masterChanged.length ? 'EDIT_MASTER_INFO' : 'EDIT_INFO';
     audit_('DEVICE', existing.id, action, ctx.user, str_(payload.reason), changes, cfg.tenant_id);
     var latest1 = latestOfficialMap_(readTable_('Inspections'))[existing.id];
-    return { device: deviceOut_(existing, computeStatus_(existing, latest1 ? latest1.rec : null, todayVn_(), getExpiryWarningDays_()), false, ''), updated: true, master_changed: masterChanged.length > 0 };
+    return { device: deviceOut_(existing, computeStatus_(existing, latest1 ? latest1.rec : null, todayVn_(), getExpiryWarningDays_()), false, '', false), updated: true, master_changed: masterChanged.length > 0 };
   });
 }
 
@@ -2110,7 +2195,7 @@ function submitInspection_(payload, ctx) {
     var captured = parseDate_(payload.captured_at_device);
     if (!captured) fail_('VALIDATION', 'captured_at_device không hợp lệ.');
     var capturedIso = toIso_(captured);
-    var inspectionMonth = vnMonthOf_(captured); // server tự đặt: tháng lịch giờ VN
+    var inspectionMonth = vnPeriodOf_(captured); // server tự đặt: kỳ 15/MM – 14/MM+1
 
     // CSSC: tổng/đạt/không đạt
     var csscTotal = null, csscPassed = null, csscFailed = null;
@@ -2170,6 +2255,7 @@ function submitInspection_(payload, ctx) {
       note: str_(payload.note),
       evidence_images: JSON.stringify(evidence),
       paper_card_signed: toBool_(payload.paper_card_signed),
+      need_refill: toBool_(payload.need_refill) && (category === 'BINH_CHUA_CHAY' || category === 'TRANG_THIET_BI_CA_NHAN'),
       voided: false,
       void_reason: '',
       voided_by: '',
@@ -2689,10 +2775,9 @@ function buildChangesGrid_(ctx) {
   var headers = ['STT', 'Ngày', 'Loại thao tác', 'Mã QR / Đối tượng', 'Thiết bị / Mô tả', 'Nội dung thay đổi', 'Người thực hiện', 'Lý do'];
   var rows = summaryHeader_(ctx, 'BIẾN ĐỘNG THIẾT BỊ TRONG KỲ (THAY MỚI / NẠP SẠC / SỬA THÔNG TIN)', headers, [45, 140, 170, 120, 200, 300, 140, 200]);
   var items = [];
-  var periodStart = ctx.period + '-01';
   for (var i = 0; i < ctx.replacements.length; i++) {
     var rp = ctx.replacements[i];
-    if (vnMonthOf_(rp.replaced_at) !== ctx.period) continue;
+    if (vnPeriodOf_(rp.replaced_at) !== ctx.period) continue;
     items.push({
       t: timeOf_(rp.replaced_at), date: rp.replaced_at, type: rp.action_type === 'NEW_REPLACEMENT' ? 'Thay mới thiết bị' : 'Nạp sạc / Bảo dưỡng',
       qr: rp.qr_code_id, desc: '', content: changesText_(parseJson_(rp.old_specs_snapshot, {}), parseJson_(rp.new_specs_snapshot, {})),
@@ -2702,7 +2787,7 @@ function buildChangesGrid_(ctx) {
   for (var a = 0; a < ctx.auditLogs.length; a++) {
     var lg = ctx.auditLogs[a];
     if (lg.entity_type !== 'DEVICE') continue;
-    if (vnMonthOf_(lg.created_at) !== ctx.period) continue;
+    if (vnPeriodOf_(lg.created_at) !== ctx.period) continue;
     if (['NEW_REPLACEMENT', 'RECHARGE_MAINTENANCE'].indexOf(lg.action) >= 0) continue;
     if (['CREATE_DEVICE', 'EDIT_MASTER_INFO', 'EDIT_INFO', 'DECOMMISSION', 'RESTORE'].indexOf(lg.action) < 0) continue;
     items.push({

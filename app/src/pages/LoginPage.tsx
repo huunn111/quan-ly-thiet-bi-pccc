@@ -84,22 +84,79 @@ function SwipeToLogin({ onConfirm, busy, disabled }: { onConfirm: () => void; bu
 
 function FireAnimation({ onSkip }: { onSkip: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-pccc-ink/95">
-      <div className="relative flex h-[220px] w-[300px] items-center justify-center">
-        {/* Đám lửa */}
-        <div className="absolute right-6 top-6 animate-extinguish">
-          <div className="relative h-28 w-24">
-            <div className="absolute bottom-0 left-3 h-20 w-10 rounded-t-full rounded-bl-full bg-pccc-red animate-flame" />
-            <div className="absolute bottom-0 left-9 h-16 w-8 rounded-t-full rounded-bl-full bg-pccc-amber animate-flame" style={{ animationDelay: '.15s' }} />
-            <div className="absolute bottom-0 left-12 h-10 w-5 rounded-t-full rounded-bl-full bg-yellow-200" />
-          </div>
-        </div>
-        {/* Bình chữa cháy */}
-        <div className="relative z-10 flex items-center">
-          <span className="text-7xl" role="img" aria-label="Bình chữa cháy">🧯</span>
-          <div className="animate-spray ml-1 h-5 w-24 origin-left rounded-full bg-gradient-to-r from-white via-slate-200 to-transparent blur-[1px]" />
-        </div>
-        <div className="absolute bottom-2 text-sm font-bold text-white">Đang dập lửa &amp; đăng nhập…</div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-pccc-ink/95 px-4" role="status" aria-live="polite">
+      <div className="w-full max-w-[360px]">
+        <svg viewBox="0 0 360 200" className="w-full" role="img" aria-label="Bình chữa cháy phun chất chữa cháy qua vòi dập lửa">
+          <defs>
+            <linearGradient id="lgBody" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#F87171" />
+              <stop offset="45%" stopColor="#DC2626" />
+              <stop offset="100%" stopColor="#991B1B" />
+            </linearGradient>
+            <linearGradient id="lgSprayGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
+              <stop offset="55%" stopColor="#E2E8F0" stopOpacity="0.65" />
+              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.08" />
+            </linearGradient>
+            <radialGradient id="lgFlameGrad" cx="50%" cy="80%" r="70%">
+              <stop offset="0%" stopColor="#FDE68A" />
+              <stop offset="45%" stopColor="#F59E0B" />
+              <stop offset="100%" stopColor="#DC2626" />
+            </radialGradient>
+          </defs>
+
+          {/* Mặt sàn */}
+          <line x1="18" y1="180" x2="342" y2="180" stroke="#334155" strokeWidth="3" strokeLinecap="round" />
+
+          {/* Chất chữa cháy phun ra từ vòi */}
+          <g className="lg-spray">
+            <path d="M196 95 L 302 118 L 302 178 L 196 105 Z" fill="url(#lgSprayGrad)" />
+          </g>
+          <g className="lg-puffs" fill="#F8FAFC">
+            <circle className="lg-puff" cx="204" cy="99" r="3.2" />
+            <circle className="lg-puff" cx="206" cy="104" r="4" style={{ animationDelay: '.18s' }} />
+            <circle className="lg-puff" cx="203" cy="102" r="2.6" style={{ animationDelay: '.36s' }} />
+            <circle className="lg-puff" cx="207" cy="107" r="3.6" style={{ animationDelay: '.54s' }} />
+            <circle className="lg-puff" cx="205" cy="100" r="2.8" style={{ animationDelay: '.72s' }} />
+          </g>
+
+          {/* Bình chữa cháy */}
+          <g>
+            <path d="M50 70 Q 62 46 80 62" fill="none" stroke="#0F172A" strokeWidth="6" strokeLinecap="round" />
+            <rect x="34" y="82" width="60" height="98" rx="13" fill="url(#lgBody)" />
+            <rect x="44" y="110" width="40" height="48" rx="4" fill="#F8FAFC" opacity="0.96" />
+            <rect x="50" y="118" width="28" height="4" rx="2" fill="#DC2626" />
+            <rect x="50" y="128" width="22" height="3" rx="1.5" fill="#0F172A" opacity="0.75" />
+            <rect x="50" y="136" width="26" height="3" rx="1.5" fill="#0F172A" opacity="0.5" />
+            <rect x="50" y="144" width="16" height="3" rx="1.5" fill="#0F172A" opacity="0.4" />
+            <rect x="57" y="62" width="14" height="22" rx="3" fill="#334155" />
+            <path d="M50 64 L 88 48" stroke="#0F172A" strokeWidth="7" strokeLinecap="round" />
+            <path d="M42 72 L 86 68" stroke="#334155" strokeWidth="6" strokeLinecap="round" />
+            <rect x="62" y="56" width="12" height="10" rx="2" fill="#0F172A" />
+            <circle cx="82" cy="80" r="7" fill="#F8FAFC" stroke="#0F172A" strokeWidth="2" />
+            <line x1="82" y1="80" x2="85" y2="76" stroke="#16A34A" strokeWidth="2" strokeLinecap="round" />
+            <path d="M70 72 C 102 92, 120 122, 146 114 C 158 110, 168 106, 176 103" fill="none" stroke="#0F172A" strokeWidth="8" strokeLinecap="round" />
+            <path d="M70 72 C 102 92, 120 122, 146 114 C 158 110, 168 106, 176 103" fill="none" stroke="#475569" strokeWidth="2" strokeLinecap="round" opacity="0.8" />
+            <g transform="rotate(-9 174 103)">
+              <rect x="168" y="96" width="20" height="13" rx="4" fill="#0F172A" />
+              <rect x="186" y="92" width="12" height="21" rx="3" fill="#1E293B" />
+            </g>
+          </g>
+
+          {/* Ngọn lửa (bị dập tắt dần) */}
+          <g className="lg-fire">
+            <path className="lg-flame" d="M292 178 C 266 178 258 154 272 134 C 274 148 280 152 283 144 C 278 120 294 98 299 74 C 318 98 330 124 325 146 C 335 137 340 122 338 110 C 351 134 343 178 292 178 Z" fill="url(#lgFlameGrad)" />
+            <path className="lg-flame lg-flame2" d="M296 178 C 280 178 276 162 285 148 C 287 157 291 159 293 152 C 293 136 304 124 308 110 C 321 127 326 147 319 160 C 325 155 329 147 327 138 C 336 154 330 178 296 178 Z" fill="#FDE68A" />
+          </g>
+
+          {/* Khói sau khi lửa tắt */}
+          <g className="lg-smoke" fill="#94A3B8">
+            <circle cx="286" cy="112" r="12" opacity="0.5" />
+            <circle cx="304" cy="92" r="16" opacity="0.4" />
+            <circle cx="292" cy="70" r="19" opacity="0.28" />
+          </g>
+        </svg>
+        <div className="mt-2 text-center text-sm font-bold text-white">Đang phun chất chữa cháy &amp; đăng nhập…</div>
       </div>
       <button type="button" onClick={onSkip} className="absolute right-4 top-4 rounded-lg border border-white/40 px-3 py-2 text-sm font-semibold text-white">
         Bỏ qua

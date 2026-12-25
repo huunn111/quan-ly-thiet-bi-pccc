@@ -16,13 +16,15 @@ import { PasswordField } from '../components/PasswordField';
 const TABS = [
   { id: 'devices', label: 'Danh sách' },
   { id: 'add', label: 'Thêm vị trí' },
-  { id: 'edit', label: 'Sửa thiết bị' },
   { id: 'print', label: 'In tem QR' },
   { id: 'bulk', label: 'Nhập hạn hàng loạt' },
   { id: 'import', label: 'Nhập Excel (Import)' },
   { id: 'export', label: 'Xuất báo cáo (Export)' },
   { id: 'decommissioned', label: 'Đã thu hồi' },
 ];
+
+/** 7 mục chia 3 hàng (3 – 2 – 2), dàn đều theo bề ngang */
+const TAB_ROWS = [TABS.slice(0, 3), TABS.slice(3, 5), TABS.slice(5, 7)];
 
 function addMonthsYmd(ymd: string, months: number): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return '';
@@ -201,7 +203,7 @@ function AddEditTab({ mode, qrParam }: { mode: 'add' | 'edit'; qrParam: string }
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
 
-  const appBase = current?.app_base_url || currentAppBase();
+  const appBase = config?.app_base_url || current?.app_base_url || currentAppBase();
 
   if (loading) return <LoadingBlock />;
 
@@ -291,7 +293,7 @@ function AddEditTab({ mode, qrParam }: { mode: 'add' | 'edit'; qrParam: string }
               <input id="dv-last" type="date" className="field" value={form.last_recharge_date} onChange={(e) => set('last_recharge_date', e.target.value)} />
             </div>
             <div>
-              <label className="label" htmlFor="dv-exp">Hạn sử dụng / nạp sạc</label>
+              <label className="label" htmlFor="dv-exp">Hạn sử dụng / bảo dưỡng chuyên sâu</label>
               <input id="dv-exp" type="date" className="field" value={form.expiry_date} onChange={(e) => set('expiry_date', e.target.value)} />
             </div>
             <div className="sm:col-span-2">
@@ -361,7 +363,7 @@ function PrintTab() {
 
   const toggle = (d: Device) => setSelected((s) => { const n = { ...s }; if (n[d.id]) delete n[d.id]; else n[d.id] = d; return n; });
   const chosen = Object.values(selected);
-  const appBase = current?.app_base_url || currentAppBase();
+  const appBase = config?.app_base_url || current?.app_base_url || currentAppBase();
 
   const doPdf = async () => {
     if (!config || !current) return;
@@ -496,7 +498,7 @@ function BulkTab() {
       <div className="panel mb-2 space-y-2 p-3">
         <div className="grid gap-2 sm:grid-cols-3">
           <div><label className="label" htmlFor="bk-last">Ngày nạp sạc gần nhất</label><input id="bk-last" type="date" className="field" value={lastRecharge} onChange={(e) => setLastRecharge(e.target.value)} /></div>
-          <div><label className="label" htmlFor="bk-exp">Hạn sử dụng / nạp sạc</label><input id="bk-exp" type="date" className="field" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></div>
+          <div><label className="label" htmlFor="bk-exp">Hạn sử dụng / bảo dưỡng chuyên sâu</label><input id="bk-exp" type="date" className="field" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></div>
           <div><label className="label" htmlFor="bk-stamp">Số tem kiểm định</label><input id="bk-stamp" className="field font-mono" value={stamp} onChange={(e) => setStamp(e.target.value)} /></div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -786,8 +788,8 @@ export default function AdminDevicesPage() {
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const { auth } = useApp();
-  const tab = params.get('tab') || 'devices';
-  const qrParam = params.get('device') || '';
+  const rawTab = params.get('tab') || 'devices';
+  const tab = TABS.some((t) => t.id === rawTab) ? rawTab : 'devices';
   const go = (t: string) => setParams({ tab: t });
 
   if (!canManage(auth?.user.role)) {
@@ -796,14 +798,26 @@ export default function AdminDevicesPage() {
 
   return (
     <AppShell title="Quản trị thiết bị" subtitle="Thêm vị trí, in tem QR, nhập hạn, import/export, thu hồi" back={() => nav(-1)}>
-      <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label="Mục quản trị thiết bị">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={cn('chip', tab === t.id && 'chip-active')} onClick={() => go(t.id)}>{t.label}</button>
+      <div className="mb-3 space-y-2" role="tablist" aria-label="Mục quản trị thiết bị">
+        {TAB_ROWS.map((row, i) => (
+          <div key={i} className={cn('grid gap-2', row.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
+            {row.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                className={cn('chip min-h-[48px] w-full justify-center whitespace-normal px-2 py-1.5 text-center leading-tight', tab === t.id && 'chip-active')}
+                onClick={() => go(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         ))}
       </div>
       {tab === 'devices' ? <DevicesTab onGo={go} /> : null}
       {tab === 'add' ? <AddEditTab key="add" mode="add" qrParam="" /> : null}
-      {tab === 'edit' ? <AddEditTab key={'edit-' + qrParam} mode="edit" qrParam={qrParam} /> : null}
       {tab === 'print' ? <PrintTab /> : null}
       {tab === 'bulk' ? <BulkTab /> : null}
       {tab === 'import' ? <ImportTab /> : null}

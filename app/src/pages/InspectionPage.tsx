@@ -36,6 +36,7 @@ export default function InspectionPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<{ record: Inspection; offlineQueued: boolean } | null>(null);
   const [paperSigned, setPaperSigned] = useState(false);
+  const [needRefill, setNeedRefill] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -71,6 +72,8 @@ export default function InspectionPage() {
 
   const isPowder = !!device && device.category === 'BINH_CHUA_CHAY' && /bột/i.test(device.device_name || '');
   const isCo2 = !!device && device.category === 'BINH_CHUA_CHAY' && /CO2|MT\d/i.test(device.device_name || '');
+  const isAirCylinder = !!device && device.category === 'TRANG_THIET_BI_CA_NHAN' && /dưỡng khí|bình khí|bình thở|SCBA|oxygen/i.test(device.device_name || '');
+  const canNeedRefill = !!device && (device.category === 'BINH_CHUA_CHAY' || isAirCylinder);
   const weightHint = useMemo(() => CO2_WEIGHT_HINTS.find((h) => h.match.test(`${device?.device_name || ''} ${device?.origin_country || ''}`)), [device]);
   const previewMonth = vnMonth();
 
@@ -128,6 +131,7 @@ export default function InspectionPage() {
         note: note.trim(),
         evidence_images: [],
         paper_card_signed: false,
+        need_refill: canNeedRefill ? needRefill : false,
       };
       const db = getDb(current.workspace_id);
       await db.transaction('rw', db.pending_inspections, db.pending_images, async () => {
@@ -179,6 +183,7 @@ export default function InspectionPage() {
             <div className="flex justify-between gap-2"><span className="text-slate-500">Thời điểm</span><span className="text-right font-semibold">{formatDateTime(saved.record.captured_at_device)}</span></div>
             <div className="flex justify-between gap-2"><span className="text-slate-500">Kỳ kiểm tra</span><span className="font-bold">{formatPeriodLabel(saved.record.inspection_month)}</span></div>
             <div className="flex justify-between gap-2"><span className="text-slate-500">Người kiểm tra</span><span className="text-right font-semibold">{saved.record.inspector_name}</span></div>
+            {canNeedRefill ? <div className="flex justify-between gap-2"><span className="text-slate-500">Cần nạp/sạc bổ sung</span><span className="font-bold">{saved.record.need_refill ? 'Có' : 'Không'}</span></div> : null}
             {saved.offlineQueued ? (
               <Alert tone="warn">Đang ngoại tuyến — bản ghi đã lưu vào hàng đợi trên máy và sẽ tự đồng bộ khi có mạng.</Alert>
             ) : null}
@@ -274,6 +279,18 @@ export default function InspectionPage() {
           );
         })}
       </div>
+
+      {canNeedRefill ? (
+        <div className="panel mt-3 p-3">
+          <label className="flex items-start gap-2 rounded-lg border border-pccc-amber bg-pccc-amberSoft p-3 text-sm">
+            <input type="checkbox" className="mt-0.5 h-5 w-5" checked={needRefill} onChange={(e) => setNeedRefill(e.target.checked)} />
+            <span>
+              <span className="block font-bold text-pccc-amberDark">Cần nạp/sạc bổ sung</span>
+              <span className="block text-xs text-pccc-ink2">{isAirCylinder ? 'Bình dưỡng khí cần nạp/sạc bổ sung' : 'Bình chữa cháy cần nạp/sạc bổ sung'} — hiển thị ở mục “Cần nạp/sạc bổ sung” trên Tổng quan.</span>
+            </span>
+          </label>
+        </div>
+      ) : null}
 
       <div className="panel mt-3 p-3">
         <label className="label" htmlFor="insp-note">Ghi chú / mô tả lỗi</label>

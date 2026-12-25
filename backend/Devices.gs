@@ -12,6 +12,23 @@ function timeOf_(iso) {
   return d ? d.getTime() : 0;
 }
 
+/** Thời điểm thay mới / nạp sạc gần nhất theo device_id (ms). */
+function latestReplaceTimeByDevice_(replacements) {
+  var map = {};
+  for (var i = 0; i < replacements.length; i++) {
+    var r = replacements[i];
+    var t = timeOf_(r.replaced_at);
+    if (!map[r.device_id] || t > map[r.device_id]) map[r.device_id] = t;
+  }
+  return map;
+}
+
+/** Thiết bị đang cần nạp/sạc bổ sung: bản ghi kiểm tra chính thức mới nhất có tích cờ và chưa thay mới/nạp sạc sau đó. */
+function needsRefillOf_(latestOfficial, lastReplacementTime) {
+  if (!latestOfficial || !toBool_(latestOfficial.need_refill)) return false;
+  return timeOf_(latestOfficial.captured_at_device) > (lastReplacementTime || 0);
+}
+
 /** Bản ghi chính thức mới nhất (mọi kỳ, không voided) theo device_id. */
 function latestOfficialMap_(inspections) {
   var map = {};
@@ -75,6 +92,7 @@ function inspectionOut_(r) {
     note: r.note || '',
     evidence_images: parseJson_(r.evidence_images, []),
     paper_card_signed: toBool_(r.paper_card_signed),
+    need_refill: toBool_(r.need_refill),
     voided: toBool_(r.voided),
     void_reason: r.void_reason || '',
     voided_by: r.voided_by || '',
@@ -82,7 +100,7 @@ function inspectionOut_(r) {
   };
 }
 
-function deviceOut_(d, status, inspectedInPeriod, periodResult) {
+function deviceOut_(d, status, inspectedInPeriod, periodResult, needsRefill) {
   var out = {};
   for (var i = 0; i < SHEET_HEADERS.Devices.length; i++) {
     var k = SHEET_HEADERS.Devices[i];
@@ -96,6 +114,8 @@ function deviceOut_(d, status, inspectedInPeriod, periodResult) {
   out.computed_status = status;
   out.inspected_in_period = !!inspectedInPeriod;
   out.period_result = periodResult || '';
+  out.needs_refill = !!needsRefill;
+  out.needs_replacement = status === 'DEFECTIVE' || status === 'EXPIRED' || status === 'EXPIRING_SOON';
   return out;
 }
 
@@ -107,6 +127,7 @@ function getDashboard_(payload, ctx) {
   var warnDays = getExpiryWarningDays_();
   var devices = readTable_('Devices');
   var inspections = readTable_('Inspections');
+  var replMap = latestReplaceTimeByDevice_(readTable_('Replacements'));
   var latestMap = latestOfficialMap_(inspections);
   var periodMap = officialForPeriodMap_(inspections, period);
 
@@ -140,8 +161,8 @@ function getDashboard_(payload, ctx) {
     } else {
       res.uninspected++;
     }
-    if (d.category === 'BINH_CHUA_CHAY' && (status === 'EXPIRED' || status === 'EXPIRING_SOON')) res.need_recharge++;
-    if (status === 'DEFECTIVE' || (status === 'EXPIRED' && d.category !== 'BINH_CHUA_CHAY')) res.need_replacement++;
+    if (needsRefillOf_(latest, replMap[d.id])) res.need_recharge++;
+    if (status === 'DEFECTIVE' || status === 'EXPIRED' || status === 'EXPIRING_SOON') res.need_replacement++;
 
     if (!byPosition[d.duty_position]) {
       byPosition[d.duty_position] = { duty_position: d.duty_position, name: d.duty_position, total: 0, inspected: 0, passed: 0, failed: 0, uninspected: 0 };
@@ -165,6 +186,7 @@ function listDevices_(payload, ctx) {
   var warnDays = getExpiryWarningDays_();
   var devices = readTable_('Devices');
   var inspections = readTable_('Inspections');
+  var replMap = latestReplaceTimeByDevice_(readTable_('Replacements'));
   var latestMap = latestOfficialMap_(inspections);
   var periodMap = officialForPeriodMap_(inspections, period);
   var search = str_(filters.search).toLowerCase();
@@ -190,7 +212,7 @@ function listDevices_(payload, ctx) {
       var hay = [d.qr_code_id, d.device_code, d.device_name, d.location_detail, d.room_corridor, d.elevation_section].join(' ').toLowerCase();
       if (hay.indexOf(search) < 0) continue;
     }
-    out.push(deviceOut_(d, status, !!off, off ? off.result : ''));
+    out.push(deviceOut_(d, status, !!off, off ? off.result : '', needsRefillOf_(latest, replMap[d.id])));
   }
   out.sort(function (a, b) { return String(a.qr_code_id).localeCompare(String(b.qr_code_id)); });
   return { period: period, total: out.length, devices: out };
@@ -222,9 +244,12 @@ function getDevice_(payload, ctx) {
 
   var replacements = readTable_('Replacements');
   var reps = [];
+  var lastReplTime = 0;
   for (var k = 0; k < replacements.length; k++) {
     if (String(replacements[k].device_id) !== String(device.id)) continue;
     var rp = replacements[k];
+    var tRepl = timeOf_(rp.replaced_at);
+    if (tRepl > lastReplTime) lastReplTime = tRepl;
     reps.push({
       id: rp.id, device_id: rp.device_id, qr_code_id: rp.qr_code_id, replaced_at: rp.replaced_at,
       confirmed_by_name: rp.confirmed_by_name, action_type: rp.action_type,
@@ -236,15 +261,15 @@ function getDevice_(payload, ctx) {
   }
   reps.sort(function (a, b) { return timeOf_(b.replaced_at) - timeOf_(a.replaced_at); });
 
-  var period = currentMonthVn_();
+  var period = str_(payload.period) || currentMonthVn_();
   var offInPeriod = null;
-  for (var m = 0; m < mine.length; m++) { if (mine[m].inspection_month === period) { offInPeriod = mine[m]; break; } }
+  for (var m = 0; m < mine.length; m++) { if (String(mine[m].inspection_month) === String(period)) { offInPeriod = mine[m]; break; } }
 
   var recent = [];
   for (var n = 0; n < mine.length && n < 12; n++) recent.push(inspectionOut_(mine[n]));
 
   return {
-    device: deviceOut_(device, status, !!offInPeriod, offInPeriod ? offInPeriod.result : ''),
+    device: deviceOut_(device, status, !!offInPeriod, offInPeriod ? offInPeriod.result : '', needsRefillOf_(latest, lastReplTime)),
     inspections: recent,
     total_inspections: mine.length,
     replacements: reps.slice(0, 10),
@@ -387,7 +412,7 @@ function upsertDevice_(payload, ctx) {
       };
       appendRow_('Devices', device);
       audit_('DEVICE', device.id, 'CREATE_DEVICE', ctx.user, str_(payload.reason), { qr_code_id: { old: '', new: qr }, device_code: { old: '', new: device.device_code } }, cfg.tenant_id);
-      return { device: deviceOut_(device, 'ACTIVE', false, ''), created: true };
+      return { device: deviceOut_(device, 'ACTIVE', false, '', false), created: true };
     }
 
     // ----- CẬP NHẬT -----
@@ -411,7 +436,7 @@ function upsertDevice_(payload, ctx) {
     }
     if (!changedFields.length) {
       var latest0 = latestOfficialMap_(readTable_('Inspections'))[existing.id];
-      return { device: deviceOut_(existing, computeStatus_(existing, latest0 ? latest0.rec : null, todayVn_(), getExpiryWarningDays_()), false, ''), updated: false, unchanged: true };
+      return { device: deviceOut_(existing, computeStatus_(existing, latest0 ? latest0.rec : null, todayVn_(), getExpiryWarningDays_()), false, '', false), updated: false, unchanged: true };
     }
     if (masterChanged.length) {
       requireAdminPin_(payload.admin_pin);
@@ -421,7 +446,7 @@ function upsertDevice_(payload, ctx) {
     var action = masterChanged.length ? 'EDIT_MASTER_INFO' : 'EDIT_INFO';
     audit_('DEVICE', existing.id, action, ctx.user, str_(payload.reason), changes, cfg.tenant_id);
     var latest1 = latestOfficialMap_(readTable_('Inspections'))[existing.id];
-    return { device: deviceOut_(existing, computeStatus_(existing, latest1 ? latest1.rec : null, todayVn_(), getExpiryWarningDays_()), false, ''), updated: true, master_changed: masterChanged.length > 0 };
+    return { device: deviceOut_(existing, computeStatus_(existing, latest1 ? latest1.rec : null, todayVn_(), getExpiryWarningDays_()), false, '', false), updated: true, master_changed: masterChanged.length > 0 };
   });
 }
 
