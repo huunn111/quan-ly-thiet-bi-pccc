@@ -1,6 +1,6 @@
 /* Service worker đơn giản: network-first cho trang (index.html), cache-first cho asset tĩnh cùng origin.
    Không cache API Apps Script / Google Drive (khác origin). */
-const CACHE = 'pccc-shell-v8';
+const CACHE = 'pccc-shell-v9';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {

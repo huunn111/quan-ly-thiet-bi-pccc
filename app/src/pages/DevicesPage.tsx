@@ -12,7 +12,7 @@ export default function DevicesPage() {
   const nav = useNavigate();
   const { current, auth, config } = useApp();
   const token = auth?.token || '';
-  const [period] = useState(() => vnMonth());
+  const period = vnMonth(new Date(), config?.period_start_day);
   const [duty, setDuty] = useState('');
   const [subZone, setSubZone] = useState('');
   const [category, setCategory] = useState<'' | Category>('');

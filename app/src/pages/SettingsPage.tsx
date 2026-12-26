@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp, canManage, isOwner } from '../state/AppContext';
 import { callWorkspace, errorMessage } from '../lib/api';
 import { ROLE_LABELS } from '../data/checklists';
-import { cn, currentAppBase, formatDateTime, isLocalhostBase } from '../lib/utils';
+import { cn, currentAppBase, formatDateTime, formatPeriodLabel, isLocalhostBase, periodRange, vnMonth } from '../lib/utils';
+import type { AppConfig } from '../types';
 import { buildConnectUrl } from '../lib/qr';
 import { AppShell } from '../components/Layout';
 import { Alert, Footer, InfoRow, Spinner } from '../components/ui';
@@ -12,14 +13,20 @@ import { QrImage } from '../components/QrImage';
 
 export default function SettingsPage() {
   const nav = useNavigate();
-  const { current, auth, config, sync, workspaces, logout, runSync, refreshSync, switchWorkspace, removeWorkspace, online } = useApp();
+  const { current, auth, config, sync, workspaces, logout, runSync, refreshSync, switchWorkspace, removeWorkspace, online, updateConfigCache } = useApp();
   const [oldPw, setOldPw] = useState('');
   const [newPw, setNewPw] = useState('');
   const [newPw2, setNewPw2] = useState('');
+  const [pwOpen, setPwOpen] = useState(false);
+  const [periodStart, setPeriodStart] = useState('15');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [qrWsId, setQrWsId] = useState('');
+
+  useEffect(() => {
+    if (config) setPeriodStart(String(config.period_start_day || 15));
+  }, [config]);
 
   const pending = sync.inspections + sync.images + sync.replacements;
 
@@ -43,6 +50,19 @@ export default function SettingsPage() {
       await callWorkspace(current, 'changeOwnPassword', { old_password: oldPw, new_password: newPw }, auth?.token || '');
       setOldPw(''); setNewPw(''); setNewPw2('');
       setNotice('Đã đổi mật khẩu. Các thiết bị khác đang đăng nhập tài khoản này sẽ bị đăng xuất.');
+    } catch (e) { setError(errorMessage(e)); } finally { setBusy(''); }
+  };
+
+  const savePeriod = async () => {
+    if (!current) return;
+    setError(''); setNotice('');
+    const n = Number(periodStart);
+    if (!Number.isInteger(n) || n < 1 || n > 28) { setError('Ngày bắt đầu kỳ phải là số nguyên từ 1 đến 28.'); return; }
+    setBusy('period');
+    try {
+      const res = await callWorkspace<{ config: AppConfig }>(current, 'updateConfig', { patch: { period_start_day: n }, reason: 'Đổi ngày bắt đầu kỳ kiểm tra' }, auth?.token || '');
+      if (res.config) updateConfigCache(res.config);
+      setNotice('Đã lưu ngày kỳ kiểm tra.');
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(''); }
   };
 
@@ -75,21 +95,6 @@ export default function SettingsPage() {
         ) : <p className="text-sm text-slate-600">Chưa đăng nhập.</p>}
       </section>
 
-      {auth ? (
-        <section className="panel mb-3 space-y-3 p-3">
-          <h2 className="text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Đổi mật khẩu</h2>
-          <div>
-            <label className="label" htmlFor="st-old">Mật khẩu hiện tại</label>
-            <PasswordField id="st-old" value={oldPw} onChange={(e) => setOldPw(e.target.value)} autoComplete="current-password" />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div><label className="label" htmlFor="st-new">Mật khẩu mới (≥ 6 ký tự)</label><PasswordField id="st-new" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" /></div>
-            <div><label className="label" htmlFor="st-new2">Nhập lại mật khẩu mới</label><PasswordField id="st-new2" value={newPw2} onChange={(e) => setNewPw2(e.target.value)} autoComplete="new-password" /></div>
-          </div>
-          <button type="button" className="btn-primary w-full" disabled={busy === 'pw' || !oldPw || newPw.length < 6} onClick={changePw}>{busy === 'pw' ? <Spinner /> : null} Đổi mật khẩu</button>
-        </section>
-      ) : null}
-
       {current ? (
         <section className="panel mb-3 p-3">
           <h2 className="mb-1 text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Công trình hiện tại</h2>
@@ -103,22 +108,45 @@ export default function SettingsPage() {
           <InfoRow label="Đồng bộ lần cuối" value={sync.lastSyncAt ? formatDateTime(sync.lastSyncAt) : '—'} />
           <InfoRow label="Hàng đợi chờ gửi" value={`${sync.inspections} kiểm tra • ${sync.images} ảnh • ${sync.replacements} thay mới/nạp sạc${sync.errors ? ` • ${sync.errors} lỗi` : ''}`} />
           {sync.lastError ? <Alert tone="warn" className="mt-2">{sync.lastError}</Alert> : null}
-          {(() => {
-            const url = connectUrlOf(current);
-            if (!url) return <Alert tone="warn" className="mt-2">Chưa có địa chỉ ứng dụng (app_base_url) để tạo mã QR kết nối công trình.</Alert>;
-            return (
-              <div className="mt-3 flex flex-col items-center gap-1.5 rounded-lg border border-pccc-line bg-slate-50 p-3">
-                <QrImage text={url} size={196} className="rounded-lg bg-white p-1" />
-                <div className="text-center text-xs font-bold text-pccc-ink2">Mã QR kết nối công trình hiện tại</div>
-                <div className="text-center text-[11px] text-slate-500">Thiết bị khác quét mã này để kết nối công trình (cần tài khoản do Owner cấp).</div>
-                <button type="button" className="btn-ghost mt-1 min-h-[40px] px-3 text-xs" onClick={() => copyText(url, 'Đã sao chép liên kết kết nối công trình.')}>Sao chép liên kết kết nối</button>
-              </div>
-            );
-          })()}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" className="btn-dark" disabled={sync.syncing || !online} onClick={() => { runSync().then(() => refreshSync()); }}>{sync.syncing ? <Spinner /> : null} Đồng bộ ngay</button>
             <button type="button" className="btn-ghost" onClick={() => nav('/connect')}>Đổi / thêm công trình</button>
           </div>
+        </section>
+      ) : null}
+
+      {current ? (
+        <section className="panel mb-3 space-y-2 p-3">
+          <h2 className="text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Kỳ kiểm tra</h2>
+          {(() => {
+            const sd = config?.period_start_day || 15;
+            const p = vnMonth(new Date(), sd);
+            const r = periodRange(p, sd);
+            return (
+              <>
+                <p className="text-sm text-pccc-ink2">Kỳ hiện tại: <b>{formatPeriodLabel(p)}</b>{r ? ` — từ ${r.start} đến ${r.end}` : ''}</p>
+                <p className="text-xs text-slate-600">Kỳ kiểm tra tính từ ngày bắt đầu kỳ của tháng MM đến hết ngày liền trước ngày bắt đầu kỳ của tháng MM+1.</p>
+                {isOwner(auth?.user.role) ? (
+                  <>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <div>
+                        <label className="label" htmlFor="st-period-start">Ngày bắt đầu kỳ (mỗi tháng, 1–28)</label>
+                        <input id="st-period-start" type="number" min={1} max={28} className="field" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} />
+                      </div>
+                      <div>
+                        <span className="label">Ngày kết thúc kỳ (tháng sau)</span>
+                        <div className="field flex items-center bg-slate-50 text-pccc-ink2">
+                          {Number(periodStart) === 1 ? 'Cuối tháng' : Number.isInteger(Number(periodStart)) && Number(periodStart) >= 2 && Number(periodStart) <= 28 ? `Ngày ${Number(periodStart) - 1}` : '—'}
+                        </div>
+                      </div>
+                    </div>
+                    <button type="button" className="btn-primary w-full" disabled={busy === 'period'} onClick={savePeriod}>{busy === 'period' ? <Spinner /> : null} Lưu kỳ kiểm tra</button>
+                    <p className="text-[11px] text-slate-500">Đổi ngày bắt đầu kỳ sẽ tính lại kỳ của các lượt kiểm tra đã có theo ngày kiểm tra.</p>
+                  </>
+                ) : <p className="text-xs text-slate-600">Chỉ chủ công trình (Owner) được thay đổi ngày kỳ kiểm tra.</p>}
+              </>
+            );
+          })()}
         </section>
       ) : null}
 
@@ -172,6 +200,28 @@ export default function SettingsPage() {
               );
             })}
           </div>
+        </section>
+      ) : null}
+
+      {auth ? (
+        <section className="panel mb-3 p-3">
+          <button type="button" className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left" aria-expanded={pwOpen} onClick={() => setPwOpen((v) => !v)}>
+            <span className="text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Đổi mật khẩu</span>
+            <span aria-hidden className="text-sm text-slate-500">{pwOpen ? '▾' : '▸'}</span>
+          </button>
+          {pwOpen ? (
+            <div className="mt-3 space-y-3">
+              <div>
+                <label className="label" htmlFor="st-old">Mật khẩu hiện tại</label>
+                <PasswordField id="st-old" value={oldPw} onChange={(e) => setOldPw(e.target.value)} autoComplete="current-password" />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div><label className="label" htmlFor="st-new">Mật khẩu mới (≥ 6 ký tự)</label><PasswordField id="st-new" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" /></div>
+                <div><label className="label" htmlFor="st-new2">Nhập lại mật khẩu mới</label><PasswordField id="st-new2" value={newPw2} onChange={(e) => setNewPw2(e.target.value)} autoComplete="new-password" /></div>
+              </div>
+              <button type="button" className="btn-primary w-full" disabled={busy === 'pw' || !oldPw || newPw.length < 6} onClick={changePw}>{busy === 'pw' ? <Spinner /> : null} Đổi mật khẩu</button>
+            </div>
+          ) : null}
         </section>
       ) : null}
 

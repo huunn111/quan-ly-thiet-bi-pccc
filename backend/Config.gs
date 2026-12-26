@@ -60,6 +60,19 @@ function requirePaperCardSign_() {
   return toBool_(cfg.require_paper_card_sign);
 }
 
+var _periodStartDayMemo = null;
+/** Ngày bắt đầu kỳ kiểm tra hằng tháng (1–28, mặc định 15). Nhớ trong 1 lần chạy để khỏi đọc Sheet nhiều lần. */
+function getPeriodStartDay_() {
+  if (_periodStartDayMemo !== null) return _periodStartDayMemo;
+  var day = 15;
+  try {
+    var n = toNum_(getConfigMap_().period_start_day);
+    if (n !== null && n >= 1 && n <= 28) day = Math.round(n);
+  } catch (e) { /* bảng Config chưa có */ }
+  _periodStartDayMemo = day;
+  return day;
+}
+
 function getPublicConfig_() {
   var cfg = getConfigMap_();
   return {
@@ -70,6 +83,7 @@ function getPublicConfig_() {
     logo_base64: cfg.logo_base64 || '',
     duty_positions: getDutyPositions_(),
     expiry_warning_days: getExpiryWarningDays_(),
+    period_start_day: getPeriodStartDay_(),
     require_paper_card_sign: requirePaperCardSign_(),
     recharge_cycle_months: getRechargeCycles_(),
     schema_version: cfg.schema_version || SCHEMA_VERSION,
@@ -228,7 +242,7 @@ function updateConfig_(payload, ctx) {
   return withLock_(function () {
     var cfg = getConfigMap_();
     var patch = payload.patch && typeof payload.patch === 'object' ? payload.patch : {};
-    var allowed = ['tenant_id', 'app_base_url', 'organization_name', 'department_name', 'logo_base64', 'expiry_warning_days', 'recharge_cycle_months', 'require_paper_card_sign', 'duty_positions'];
+    var allowed = ['tenant_id', 'app_base_url', 'organization_name', 'department_name', 'logo_base64', 'expiry_warning_days', 'period_start_day', 'recharge_cycle_months', 'require_paper_card_sign', 'duty_positions'];
     var updates = {};
     var changes = {};
 
@@ -266,6 +280,12 @@ function updateConfig_(payload, ctx) {
       if (d === null || d < 1 || d > 365) fail_('VALIDATION', 'Ngưỡng cảnh báo hạn (ngày) phải từ 1 đến 365.');
       updates.expiry_warning_days = Math.round(d);
       changes.expiry_warning_days = { old: cfg.expiry_warning_days || '', new: String(updates.expiry_warning_days) };
+    }
+    if (patch.period_start_day !== undefined) {
+      var psd = toNum_(patch.period_start_day);
+      if (psd === null || psd < 1 || psd > 28 || Math.round(psd) !== psd) fail_('VALIDATION', 'Ngày bắt đầu kỳ phải là số nguyên từ 1 đến 28.');
+      updates.period_start_day = Math.round(psd);
+      changes.period_start_day = { old: getPeriodStartDay_(), new: updates.period_start_day };
     }
     if (patch.recharge_cycle_months !== undefined) {
       var rc = patch.recharge_cycle_months;
@@ -312,6 +332,7 @@ function updateConfig_(payload, ctx) {
     if (!keys.length && !changes.admin_pin) fail_('VALIDATION', 'Không có thay đổi nào.');
     updates.updated_at = nowIso_();
     setConfigValues_(updates);
+    _periodStartDayMemo = null;
     if (updates.tenant_id) {
       renameTenantIdInTables_(cfg.tenant_id || '', updates.tenant_id);
       try { writeSetupInfoFile_(cfg.drive_folder_id || PropertiesService.getScriptProperties().getProperty('PCCC_FOLDER_ID'), updates.tenant_id, '', '', spreadsheetId_(), 'Mã công trình đổi từ ' + (cfg.tenant_id || '') + ' sang ' + updates.tenant_id + ' lúc ' + nowIso_()); } catch (eTen) { /* bỏ qua */ }

@@ -82,22 +82,24 @@ export function vnCalendarMonth(date: Date | string = new Date()): string {
   return vnYmd(date).slice(0, 7);
 }
 
-/** Kỳ kiểm tra YYYY-MM: từ ngày 15/MM đến hết ngày 14/MM+1 (ngày < 15 thuộc kỳ tháng trước). */
-export function vnMonth(date: Date | string = new Date()): string {
+/** Kỳ kiểm tra YYYY-MM: từ ngày bắt đầu kỳ (mặc định 15, đổi trong Cài đặt) đến hết ngày liền trước của tháng sau. */
+export function vnMonth(date: Date | string = new Date(), startDay = 15): string {
   const [y, m, d] = vnYmd(date).split('-').map(Number);
   let yy = y, mm = m;
-  if (d < 15) { mm -= 1; if (mm < 1) { mm = 12; yy -= 1; } }
+  if (d < (startDay || 15)) { mm -= 1; if (mm < 1) { mm = 12; yy -= 1; } }
   return `${yy}-${String(mm).padStart(2, '0')}`;
 }
 
-/** Khoảng ngày của kỳ YYYY-MM: 15/MM/YYYY – 14/MM+1/YYYY */
-export function periodRange(period?: string | null): { start: string; end: string } | null {
+/** Khoảng ngày của kỳ YYYY-MM: từ ngày bắt đầu kỳ MM đến hết ngày liền trước ngày bắt đầu kỳ MM+1 */
+export function periodRange(period?: string | null, startDay = 15): { start: string; end: string } | null {
   const m = /^(\d{4})-(\d{2})$/.exec(String(period || ''));
   if (!m) return null;
   const y = Number(m[1]), mo = Number(m[2]);
+  const s = Math.min(28, Math.max(1, Math.round(Number(startDay) || 15)));
   const ny = mo === 12 ? y + 1 : y, nm = mo === 12 ? 1 : mo + 1;
   const pad = (n: number) => String(n).padStart(2, '0');
-  return { start: `15/${pad(mo)}/${y}`, end: `14/${pad(nm)}/${ny}` };
+  const end = new Date(Date.UTC(ny, nm - 1, s) - 86400000);
+  return { start: `${pad(s)}/${pad(mo)}/${y}`, end: `${pad(end.getUTCDate())}/${pad(end.getUTCMonth() + 1)}/${end.getUTCFullYear()}` };
 }
 
 /** Kỳ (YYYY-MM, hoặc chuỗi ngày/ISO do Google Sheets tự đổi) → hiển thị MM/YYYY */

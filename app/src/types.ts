@@ -29,6 +29,7 @@ export interface AppConfig {
   logo_base64: string;
   duty_positions: DutyPosition[];
   expiry_warning_days: number;
+  period_start_day?: number;
   require_paper_card_sign: boolean;
   recharge_cycle_months: Record<string, number>;
   schema_version: string;

@@ -238,7 +238,7 @@ export default function ConfigPage() {
       <section className="panel mb-3 space-y-3 p-3">
         <h2 className="text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Quy tắc nghiệp vụ</h2>
         <Alert tone="info">
-          Kỳ kiểm tra định kỳ tính từ ngày <b>15 tháng MM</b> đến hết ngày <b>14 tháng MM+1</b>. NVVH quét QR kiểm tra hằng tháng; chu kỳ dưới đây căn cứ Bảng tổng hợp quy định kiểm tra, bảo dưỡng, nạp sạc và hạn sử dụng thiết bị PCCC.
+          Kỳ kiểm tra định kỳ tính từ ngày <b>{config?.period_start_day || 15} tháng MM</b> đến hết ngày <b>{(() => { const s = config?.period_start_day || 15; return s === 1 ? 'cuối tháng MM' : `${s - 1} tháng MM+1`; })()}</b> (đổi ngày bắt đầu kỳ trong Cài đặt). NVVH quét QR kiểm tra hằng tháng; chu kỳ dưới đây căn cứ Bảng tổng hợp quy định kiểm tra, bảo dưỡng, nạp sạc và hạn sử dụng thiết bị PCCC.
         </Alert>
         <div className="grid gap-3 sm:grid-cols-3">
           <div>

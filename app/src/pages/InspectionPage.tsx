@@ -75,7 +75,7 @@ export default function InspectionPage() {
   const isAirCylinder = !!device && device.category === 'TRANG_THIET_BI_CA_NHAN' && /dưỡng khí|bình khí|bình thở|SCBA|oxygen/i.test(device.device_name || '');
   const canNeedRefill = !!device && (device.category === 'BINH_CHUA_CHAY' || isAirCylinder);
   const weightHint = useMemo(() => CO2_WEIGHT_HINTS.find((h) => h.match.test(`${device?.device_name || ''} ${device?.origin_country || ''}`)), [device]);
-  const previewMonth = vnMonth();
+  const previewMonth = vnMonth(new Date(), config?.period_start_day);
 
   const setCheck = (code: string, status: InspectionResult) => {
     hapticTap();

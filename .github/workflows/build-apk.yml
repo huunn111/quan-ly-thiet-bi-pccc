@@ -50,15 +50,19 @@ jobs:
           chmod +x ./gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: Đổi tên file APK
+      - name: Đọc phiên bản app
+        id: ver
+        run: echo "version=$(node -p "require('./app/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Đổi tên file APK (kèm phiên bản)
         run: |
           mkdir -p artifacts
-          cp app/android/app/build/outputs/apk/debug/app-debug.apk artifacts/app-quan-ly-thiet-bi-pccc.apk
+          cp app/android/app/build/outputs/apk/debug/app-debug.apk "artifacts/app-quan-ly-thiet-bi-pccc-v${{ steps.ver.outputs.version }}.apk"
           ls -la artifacts
 
       - uses: actions/upload-artifact@v4
         with:
-          name: app-quan-ly-thiet-bi-pccc.apk
-          path: artifacts/app-quan-ly-thiet-bi-pccc.apk
+          name: app-quan-ly-thiet-bi-pccc-v${{ steps.ver.outputs.version }}.apk
+          path: artifacts/app-quan-ly-thiet-bi-pccc-v${{ steps.ver.outputs.version }}.apk
           if-no-files-found: error
           retention-days: 30

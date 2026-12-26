@@ -2,7 +2,7 @@
   "name": "quan-ly-thiet-bi-pccc",
   "private": true,
   "type": "module",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "scripts": {
     "seed": "node scripts/generate-seed.mjs",
     "bundle:backend": "node scripts/bundle-backend.mjs"

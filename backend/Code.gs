@@ -1,7 +1,7 @@
 /**
  * Code.gs — Điểm vào Web App: doGet / doPost, định tuyến action, setup(), onOpen(), sao lưu.
  */
-var APP_VERSION = '1.0.0';
+var APP_VERSION = '1.1.0';
 var SCHEMA_VERSION = '5.0';
 var TZ = 'Asia/Ho_Chi_Minh';
 var DEFAULT_SESSION_DAYS = 30;
@@ -97,14 +97,14 @@ function todayVn_() {
   return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
 }
 
-/** Kỳ kiểm tra YYYY-MM theo quy ước: từ ngày 15/MM đến hết ngày 14/MM+1 (giờ Việt Nam). */
+/** Kỳ kiểm tra YYYY-MM: từ ngày bắt đầu kỳ (mặc định 15/MM, đổi trong Cài đặt) đến hết ngày liền trước (14/MM+1) — giờ Việt Nam. */
 function vnPeriodOf_(dateOrIso) {
   var d = parseDate_(dateOrIso);
   if (!d) return '';
   var y = Number(Utilities.formatDate(d, TZ, 'yyyy'));
   var m = Number(Utilities.formatDate(d, TZ, 'MM'));
   var day = Number(Utilities.formatDate(d, TZ, 'dd'));
-  if (day < 15) {
+  if (day < getPeriodStartDay_()) {
     m -= 1;
     if (m < 1) { m = 12; y -= 1; }
   }

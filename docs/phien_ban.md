@@ -1,0 +1,22 @@
+# Lịch sử phiên bản app PCCC
+
+Quy ước đánh phiên bản (semver `MAJOR.MINOR.PATCH`):
+
+- **Thay đổi nhỏ** (sửa chữ, màu sắc, bố cục, sửa lỗi gọn): tăng số cuối — `1.1.0` → `1.1.1`.
+- **Thay đổi lớn** (thêm tính năng, đổi quy tắc nghiệp vụ, thêm màn hình/cấu hình): tăng số giữa — `1.0.0` → `1.1.0`.
+- **Thay đổi phá vỡ tương thích** (đổi cấu trúc dữ liệu/API, buộc cập nhật máy chủ và app cùng lúc): tăng số đầu — `1.x.x` → `2.0.0`.
+
+Mỗi lần nâng phiên bản cập nhật đồng bộ:
+
+- `backend/Code.gs` `APP_VERSION` (rồi chạy `npm run bundle:backend`).
+- `app/package.json`, `package.json` gốc, `app/package-lock.json`.
+- `app/android/app/build.gradle`: `versionName` + tăng `versionCode` thêm 1.
+- `app/public/sw.js`: tăng cache (`pccc-shell-vN`) để PWA tải bản mới.
+- File APK do GitHub Actions tạo có tên kèm phiên bản: `app-quan-ly-thiet-bi-pccc-v<version>.apk`.
+
+## Các phiên bản
+
+| Phiên bản | Ngày | Loại | Nội dung |
+|---|---|---|---|
+| 1.1.0 | 2026-12-26 | Lớn | Tổng quan: bỏ ngày đầu–cuối kỳ ở tiêu đề, nhãn "Tiến độ hoàn thành kỳ tháng MM/YYYY", đồng hồ 3 vùng đỏ 0–50% / vàng 50–80% / xanh 80–100%; Cài đặt: thêm mục Kỳ kiểm tra (Owner đổi ngày bắt đầu kỳ, backend tính kỳ theo cấu hình), gom Đổi mật khẩu thành nút mở gần Đăng xuất, bỏ mã QR trùng ở "Công trình hiện tại"; APK đặt tên kèm phiên bản. |
+| 1.0.0 | 2026-12-24 | Lớn | Bản đặt lại phiên bản: kỳ 15/MM–14/MM+1, nạp/sạc bổ sung, kết nối bằng mã công trình + QR, quy tắc nghiệp vụ, tem QR, font Helvetica Black. |

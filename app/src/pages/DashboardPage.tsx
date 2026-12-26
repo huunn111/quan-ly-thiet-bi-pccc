@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp, canManage } from '../state/AppContext';
 import { callWorkspace, errorMessage } from '../lib/api';
-import { vnMonth, formatPeriod, formatPeriodLabel, periodRange, cn } from '../lib/utils';
+import { vnMonth, formatPeriod, formatPeriodLabel, cn } from '../lib/utils';
 import type { DashboardData, Device } from '../types';
 import { AppShell } from '../components/Layout';
 import { Alert, LoadingBlock, ResultBadge, StatusBadge } from '../components/ui';
@@ -15,7 +15,7 @@ function addMonths(period: string, delta: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-/** Đồng hồ áp suất: kim chỉ % hoàn thành kỳ (vùng đỏ → cam → xanh) */
+/** Đồng hồ áp suất: kim chỉ % hoàn thành kỳ (đỏ 0–50%, vàng 50–80%, xanh 80–100%) */
 function PressureGauge({ percent, inspected, total }: { percent: number; inspected: number; total: number }) {
   const p = Math.max(0, Math.min(100, percent));
   const R = 90;
@@ -29,9 +29,9 @@ function PressureGauge({ percent, inspected, total }: { percent: number; inspect
     <div className="mx-auto w-[260px] max-w-full">
       <svg viewBox="0 0 220 128" className="w-full" role="img" aria-label={`Hoàn thành ${p}%`}>
         <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#E2E8F0" strokeWidth="16" strokeLinecap="butt" />
-        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#DC2626" strokeWidth="16" {...seg(0, 0.6)} />
-        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#F59E0B" strokeWidth="16" {...seg(0.6, 0.9)} />
-        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#16A34A" strokeWidth="16" {...seg(0.9, 1)} />
+        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#DC2626" strokeWidth="16" {...seg(0, 0.5)} />
+        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#F59E0B" strokeWidth="16" {...seg(0.5, 0.8)} />
+        <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#16A34A" strokeWidth="16" {...seg(0.8, 1)} />
         <g transform={`rotate(${angle} 110 110)`}>
           <line x1="110" y1="104" x2="110" y2="46" stroke="#0F172A" strokeWidth="4" strokeLinecap="round" />
         </g>
@@ -51,7 +51,10 @@ function PressureGauge({ percent, inspected, total }: { percent: number; inspect
 export default function DashboardPage() {
   const nav = useNavigate();
   const { current, auth, config } = useApp();
-  const [period, setPeriod] = useState(() => vnMonth());
+  const startDay = config?.period_start_day || 15;
+  const currentPeriod = vnMonth(new Date(), startDay);
+  const [periodSel, setPeriodSel] = useState<string | null>(null);
+  const period = periodSel || currentPeriod;
   const [duty, setDuty] = useState('');
   const [data, setData] = useState<DashboardData | null>(null);
   const [devices, setDevices] = useState<Device[]>([]);
@@ -97,8 +100,7 @@ export default function DashboardPage() {
     return list;
   }, [devices, kpi, search]);
 
-  const isCurrent = period === vnMonth();
-  const range = periodRange(period);
+  const isCurrent = period === currentPeriod;
 
   const cards: Array<{ key: KpiKey; title: string; value: number; sub?: string; tone: string; icon: string }> = data
     ? [
@@ -111,20 +113,19 @@ export default function DashboardPage() {
     : [];
 
   return (
-    <AppShell title="Tổng quan kiểm tra" subtitle={`Kỳ ${formatPeriodLabel(period)}${range ? `: ${range.start} – ${range.end}` : ''} (giờ Việt Nam)`}>
+    <AppShell title="Tổng quan kiểm tra" subtitle={`Kỳ ${formatPeriodLabel(period)}`}>
       {error ? <Alert className="mb-3">{error}</Alert> : null}
 
       <div className="mb-3 flex items-center justify-between gap-2">
-        <button type="button" className="btn-ghost min-h-[44px] px-3" onClick={() => setPeriod((p) => addMonths(p, -1))} aria-label="Kỳ trước">‹ Kỳ trước</button>
+        <button type="button" className="btn-ghost min-h-[44px] px-3" onClick={() => setPeriodSel(addMonths(period, -1))} aria-label="Kỳ trước">‹ Kỳ trước</button>
         <div className="text-center">
           <div className="text-sm font-bold text-pccc-ink">{formatPeriodLabel(period)}</div>
-          {range ? <div className="text-[11px] font-medium text-slate-500">{range.start} – {range.end}</div> : null}
         </div>
-        <button type="button" className="btn-ghost min-h-[44px] px-3" onClick={() => setPeriod((p) => addMonths(p, 1))} aria-label="Kỳ sau">Kỳ sau ›</button>
+        <button type="button" className="btn-ghost min-h-[44px] px-3" onClick={() => setPeriodSel(addMonths(period, 1))} aria-label="Kỳ sau">Kỳ sau ›</button>
       </div>
       {!isCurrent ? (
-        <button type="button" className="mb-3 w-full text-center text-xs font-semibold text-pccc-redDark underline" onClick={() => setPeriod(vnMonth())}>
-          Quay về kỳ hiện tại ({formatPeriod(vnMonth())})
+        <button type="button" className="mb-3 w-full text-center text-xs font-semibold text-pccc-redDark underline" onClick={() => setPeriodSel(null)}>
+          Quay về kỳ hiện tại ({formatPeriod(currentPeriod)})
         </button>
       ) : null}
 
@@ -144,7 +145,7 @@ export default function DashboardPage() {
       ) : data ? (
         <>
           <div className="panel mb-3 px-4 pb-4 pt-3">
-            <div className="mb-1 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Tiến độ hoàn thành kỳ {formatPeriod(data.period)}</div>
+            <div className="mb-1 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Tiến độ hoàn thành kỳ tháng {formatPeriod(data.period)}</div>
             <PressureGauge percent={data.progress_percent} inspected={data.inspected} total={data.total} />
           </div>
 
