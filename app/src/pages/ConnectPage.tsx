@@ -125,6 +125,9 @@ export default function ConnectPage() {
         ...(current ? [current.api_url] : []),
         ...workspaces.map((w) => w.api_url),
       ]));
+      let lastErr = '';
+      let lastUrl = '';
+      let otherTenant = '';
       for (const url of urls) {
         try {
           const p = await callApi<PingResult>(url, 'ping');
@@ -138,10 +141,18 @@ export default function ConnectPage() {
             finishConnect(ws);
             return;
           }
-        } catch { /* thử máy chủ kế tiếp */ }
+          otherTenant = String(p.tenant_id || '');
+        } catch (e) { lastErr = errorMessage(e); lastUrl = url; /* thử máy chủ kế tiếp */ }
       }
       setAdvancedOpen(true);
-      setError(`Không tìm thấy công trình có mã "${tid}". Hãy quét QR Kết nối (hoặc QR tem thiết bị), hoặc dán địa chỉ máy chủ Web App (Apps Script) vào ô bên dưới rồi bấm Kết nối lại.`);
+      if (dirUrls.length && !serverUrl.trim()) setServerUrl(dirUrls[0]);
+      if (otherTenant) {
+        setError(`Máy chủ phản hồi mã công trình "${otherTenant}", không phải "${tid}". Kiểm tra lại mã công trình.`);
+      } else if (lastErr) {
+        setError(`Không kết nối được tới máy chủ của công trình "${tid}" (${lastUrl}): ${lastErr} Hãy dán địa chỉ máy chủ Web App (Apps Script) hiện hành vào ô bên dưới rồi bấm Kết nối lại.`);
+      } else {
+        setError(`Không tìm thấy công trình có mã "${tid}". Hãy quét QR Kết nối (hoặc QR tem thiết bị), hoặc dán địa chỉ máy chủ Web App (Apps Script) vào ô bên dưới rồi bấm Kết nối lại.`);
+      }
     } finally {
       setBusy(false);
     }
