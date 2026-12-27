@@ -144,6 +144,20 @@ export function todayVnYmd(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }
 
+export type GaugeStyle = 'pressure' | 'ring' | 'bar' | 'none';
+
+/** Kiểu hiển thị đồng hồ tiến độ ở Tổng quan (lưu trên thiết bị này). */
+export function gaugeStyle(): GaugeStyle {
+  try {
+    const v = localStorage.getItem('pccc_gauge_style');
+    return v === 'ring' || v === 'bar' || v === 'none' ? v : 'pressure';
+  } catch { return 'pressure'; }
+}
+
+export function setGaugeStyle(style: GaugeStyle): void {
+  try { localStorage.setItem('pccc_gauge_style', style); } catch { /* bỏ qua */ }
+}
+
 export function formatDateTime(iso?: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);

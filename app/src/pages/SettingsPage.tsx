@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useApp, canManage, isOwner } from '../state/AppContext';
 import { callWorkspace, errorMessage } from '../lib/api';
 import { ROLE_LABELS } from '../data/checklists';
-import { cn, currentAppBase, formatDateTime, formatPeriodLabel, isLocalhostBase, periodRange, vnMonth } from '../lib/utils';
+import { cn, currentAppBase, formatDateTime, formatPeriodLabel, gaugeStyle, isLocalhostBase, periodRange, setGaugeStyle, vnMonth, type GaugeStyle } from '../lib/utils';
 import type { AppConfig } from '../types';
 import { buildConnectUrl } from '../lib/qr';
 import { AppShell } from '../components/Layout';
@@ -19,6 +19,7 @@ export default function SettingsPage() {
   const [newPw2, setNewPw2] = useState('');
   const [pwOpen, setPwOpen] = useState(false);
   const [periodStart, setPeriodStart] = useState('15');
+  const [style, setStyle] = useState<GaugeStyle>(() => gaugeStyle());
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -147,6 +148,14 @@ export default function SettingsPage() {
               </>
             );
           })()}
+          <div className="border-t border-slate-100 pt-2">
+            <span className="label">Kiểu hiển thị đồng hồ tiến độ ở màn hình Tổng quan <span className="font-normal text-slate-600">(lưu trên thiết bị này)</span></span>
+            <div className="flex flex-wrap gap-2">
+              {([['pressure', 'Đồng hồ áp lực'], ['ring', 'Vòng tròn'], ['bar', 'Thanh ngang'], ['none', 'Ẩn']] as Array<[GaugeStyle, string]>).map(([k, label]) => (
+                <button key={k} type="button" className={cn('chip', style === k && 'chip-active')} aria-pressed={style === k} onClick={() => { setStyle(k); setGaugeStyle(k); }}>{label}</button>
+              ))}
+            </div>
+          </div>
         </section>
       ) : null}
 

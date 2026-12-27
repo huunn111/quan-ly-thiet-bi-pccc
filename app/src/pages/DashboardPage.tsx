@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp, canManage } from '../state/AppContext';
 import { callWorkspace, errorMessage } from '../lib/api';
-import { vnMonth, formatPeriod, formatPeriodLabel, cn } from '../lib/utils';
+import { vnMonth, formatPeriod, formatPeriodLabel, gaugeStyle, cn, type GaugeStyle } from '../lib/utils';
 import type { DashboardData, Device } from '../types';
 import { AppShell } from '../components/Layout';
 import { Alert, LoadingBlock, ResultBadge, StatusBadge } from '../components/ui';
@@ -22,8 +22,8 @@ function PressureGauge({ percent, inspected, total }: { percent: number; inspect
   const totalLen = Math.PI * R;
   const angle = -90 + 180 * (p / 100);
   const seg = (from: number, to: number) => ({
-    dasharray: `${(to - from) * totalLen} ${totalLen}`,
-    dashoffset: -(from * totalLen),
+    strokeDasharray: `${(to - from) * totalLen} ${totalLen}`,
+    strokeDashoffset: -(from * totalLen),
   });
   return (
     <div className="mx-auto w-[260px] max-w-full">
@@ -48,6 +48,58 @@ function PressureGauge({ percent, inspected, total }: { percent: number; inspect
   );
 }
 
+/** Vòng tròn tiến độ: đỏ 0–50%, vàng 50–80%, xanh 80–100% */
+function RingGauge({ percent, inspected, total }: { percent: number; inspected: number; total: number }) {
+  const p = Math.max(0, Math.min(100, percent));
+  const R = 54;
+  const C = 2 * Math.PI * R;
+  const seg = (from: number, to: number) => ({
+    strokeDasharray: `${(to - from) * C} ${C}`,
+    strokeDashoffset: -(from * C),
+  });
+  return (
+    <div className="mx-auto w-[200px] max-w-full">
+      <svg viewBox="0 0 140 140" className="w-full" role="img" aria-label={`Hoàn thành ${p}%`}>
+        <g transform="rotate(-90 70 70)">
+          <circle cx="70" cy="70" r={R} fill="none" stroke="#E2E8F0" strokeWidth="14" />
+          <circle cx="70" cy="70" r={R} fill="none" stroke="#DC2626" strokeWidth="14" {...seg(0, 0.5)} />
+          <circle cx="70" cy="70" r={R} fill="none" stroke="#F59E0B" strokeWidth="14" {...seg(0.5, 0.8)} />
+          <circle cx="70" cy="70" r={R} fill="none" stroke="#16A34A" strokeWidth="14" {...seg(0.8, 1)} />
+        </g>
+        <text x="70" y="76" textAnchor="middle" fontSize="22" fontWeight="800" fill="#0F172A">{p.toFixed(1)}%</text>
+      </svg>
+      <div className="mt-1 text-center text-xs font-semibold text-slate-600">{inspected} / {total} thiết bị đã kiểm tra</div>
+    </div>
+  );
+}
+
+/** Thanh ngang tiến độ: đỏ 0–50%, vàng 50–80%, xanh 80–100% */
+function BarGauge({ percent, inspected, total }: { percent: number; inspected: number; total: number }) {
+  const p = Math.max(0, Math.min(100, percent));
+  return (
+    <div className="mx-auto w-full max-w-[420px]">
+      <div className="relative my-1 h-6 w-full">
+        <div className="flex h-6 w-full overflow-hidden rounded-full">
+          <div className="h-full bg-[#DC2626]" style={{ width: '50%' }} />
+          <div className="h-full bg-[#F59E0B]" style={{ width: '30%' }} />
+          <div className="h-full bg-[#16A34A]" style={{ width: '20%' }} />
+        </div>
+        <div className="absolute -bottom-1 -top-1 w-[3px] -translate-x-1/2 rounded bg-pccc-ink" style={{ left: `${p}%` }} aria-hidden />
+      </div>
+      <div className="relative h-3 text-[10px] font-bold text-slate-400">
+        <span className="absolute left-0">0%</span>
+        <span className="absolute left-1/2 -translate-x-1/2">50%</span>
+        <span className="absolute left-[80%] -translate-x-1/2">80%</span>
+        <span className="absolute right-0">100%</span>
+      </div>
+      <div className="mt-1 text-center">
+        <div className="text-3xl font-extrabold leading-none text-pccc-ink">{p.toFixed(1)}%</div>
+        <div className="mt-1 text-xs font-semibold text-slate-600">{inspected} / {total} thiết bị đã kiểm tra</div>
+      </div>
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const nav = useNavigate();
   const { current, auth, config } = useApp();
@@ -62,6 +114,7 @@ export default function DashboardPage() {
   const [error, setError] = useState('');
   const [kpi, setKpi] = useState<KpiKey | ''>('');
   const [search, setSearch] = useState('');
+  const [style] = useState<GaugeStyle>(() => gaugeStyle());
 
   const token = auth?.token || '';
   const role = auth?.user.role;
@@ -144,10 +197,14 @@ export default function DashboardPage() {
         <LoadingBlock label="Đang tải số liệu kỳ…" />
       ) : data ? (
         <>
-          <div className="panel mb-3 px-4 pb-4 pt-3">
-            <div className="mb-1 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Tiến độ hoàn thành kỳ tháng {formatPeriod(data.period)}</div>
-            <PressureGauge percent={data.progress_percent} inspected={data.inspected} total={data.total} />
-          </div>
+          {style !== 'none' ? (
+            <div className="panel mb-3 px-4 pb-4 pt-3">
+              <div className="mb-1 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Tiến độ hoàn thành kỳ tháng {formatPeriod(data.period)}</div>
+              {style === 'ring' ? <RingGauge percent={data.progress_percent} inspected={data.inspected} total={data.total} />
+                : style === 'bar' ? <BarGauge percent={data.progress_percent} inspected={data.inspected} total={data.total} />
+                : <PressureGauge percent={data.progress_percent} inspected={data.inspected} total={data.total} />}
+            </div>
+          ) : null}
 
           <div className="mb-3 grid grid-cols-2 gap-2">
             {cards.map((c, i) => (

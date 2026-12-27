@@ -18,5 +18,6 @@ Mỗi lần nâng phiên bản cập nhật đồng bộ:
 
 | Phiên bản | Ngày | Loại | Nội dung |
 |---|---|---|---|
+| 1.2.0 | 2026-12-26 | Lớn | Sửa đồng hồ tiến độ ở Tổng quan hiển thị đủ 3 vùng đỏ/vàng/xanh (thuộc tính SVG `stroke-dasharray`/`stroke-dashoffset` trước đây bị bỏ qua nên cả cung bị tô xanh); thêm lựa chọn kiểu hiển thị đồng hồ tiến độ trong Cài đặt: đồng hồ áp lực, vòng tròn, thanh ngang, hoặc ẩn (lưu trên thiết bị). |
 | 1.1.0 | 2026-12-26 | Lớn | Tổng quan: bỏ ngày đầu–cuối kỳ ở tiêu đề, nhãn "Tiến độ hoàn thành kỳ tháng MM/YYYY", đồng hồ 3 vùng đỏ 0–50% / vàng 50–80% / xanh 80–100%; Cài đặt: thêm mục Kỳ kiểm tra (Owner đổi ngày bắt đầu kỳ, backend tính kỳ theo cấu hình), gom Đổi mật khẩu thành nút mở gần Đăng xuất, bỏ mã QR trùng ở "Công trình hiện tại"; APK đặt tên kèm phiên bản. |
 | 1.0.0 | 2026-12-24 | Lớn | Bản đặt lại phiên bản: kỳ 15/MM–14/MM+1, nạp/sạc bổ sung, kết nối bằng mã công trình + QR, quy tắc nghiệp vụ, tem QR, font Helvetica Black. |
