@@ -73,7 +73,7 @@ textarea {
     @apply tap border-2 border-pccc-red bg-white text-pccc-redDark hover:bg-pccc-redSoft;
   }
   .field {
-    @apply w-full min-h-[48px] rounded-md border border-pccc-line bg-white px-3 py-2 text-base text-pccc-ink placeholder:text-slate-400 focus:border-pccc-ink focus:outline-none;
+    @apply w-full min-w-0 max-w-full min-h-[48px] rounded-md border border-pccc-line bg-white px-3 py-2 text-base text-pccc-ink placeholder:text-slate-400 focus:border-pccc-ink focus:outline-none;
   }
   .label {
     @apply mb-1 block text-sm font-semibold text-pccc-ink2;
@@ -123,6 +123,22 @@ textarea {
 }
 .no-scrollbar {
   scrollbar-width: none;
+}
+
+/* Ô chọn ngày/tháng (WebView Android hay tràn ngang ra ngoài khung): ép vừa khung và căn chữ bên trái */
+input[type='date'],
+input[type='month'] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-align: left;
+}
+input[type='date']::-webkit-date-and-time-value,
+input[type='month']::-webkit-date-and-time-value {
+  text-align: left;
 }
 
 /* Hoạt họa đăng nhập: bình chữa cháy phun chất chữa cháy qua vòi dập lửa */

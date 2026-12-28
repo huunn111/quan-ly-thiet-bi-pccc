@@ -121,7 +121,7 @@ export async function renderTagCanvas(input: TagInput): Promise<HTMLCanvasElemen
   ctx.textAlign = 'left';
   // Chân tem
   ctx.font = '500 12px "Be Vietnam Pro", sans-serif';
-  ctx.fillText('Kiểm tra định kỳ hằng tháng', 56, 284);
+  ctx.fillText('Kiểm tra định kỳ hằng tháng', 56, 280);
   return canvas;
 }
 
@@ -130,19 +130,23 @@ export async function downloadTagPng(input: TagInput): Promise<void> {
   downloadDataUrl(`Tem_QR_${input.device.qr_code_id}.png`, canvas.toDataURL('image/png'));
 }
 
-/** In hàng loạt tem QR ra 1 file PDF A4 (3 cột x 8 hàng = 24 tem/trang, tem 63x34mm). */
+/** In hàng loạt tem QR ra 1 file PDF A4 (3 cột x 7 hàng = 21 tem/trang, tem 63x34mm), căn giữa trang nên 4 cạnh đều có lề trống khi in. */
 export async function printTagsPdf(devices: Device[], base: { config: AppConfig; apiUrl: string; appBase: string }, filename?: string): Promise<void> {
   if (!devices.length) return;
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-  const labelW = 63, labelH = 34, marginX = 6, marginY = 8;
-  const cols = 3, rows = 8;
+  const pageW = 210, pageH = 297;
+  const labelW = 63, labelH = 34, gapX = 4, gapY = 3;
+  const cols = 3, rows = 7;
+  // Căn giữa cả ngang lẫn dọc: lề trái/phải 6,5mm, lề trên/dưới 20,5mm (tránh máy in cắt mất chân tem)
+  const marginX = (pageW - (cols * labelW + (cols - 1) * gapX)) / 2;
+  const marginY = (pageH - (rows * labelH + (rows - 1) * gapY)) / 2;
   for (let i = 0; i < devices.length; i++) {
     const posInPage = i % (cols * rows);
     if (i > 0 && posInPage === 0) doc.addPage();
     const col = posInPage % cols;
     const row = Math.floor(posInPage / cols);
-    const x = marginX + col * (labelW + 3);
-    const y = marginY + row * (labelH + 2.5);
+    const x = marginX + col * (labelW + gapX);
+    const y = marginY + row * (labelH + gapY);
     const canvas = await renderTagCanvas({ device: devices[i], ...base });
     doc.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', x, y, labelW, labelH);
   }

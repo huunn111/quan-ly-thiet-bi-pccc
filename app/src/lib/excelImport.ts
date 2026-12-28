@@ -272,12 +272,64 @@ function parsePersonal(rows: Cell[][], base: { sub_zone: string; duty_position: 
   }
 }
 
-/** Đọc file Excel theo mẫu 5 sổ (BCH (OK), HCH, EXIT, CSSC, Trang thiet bi Ca nhan). */
-export function parseWorkbookToRows(data: ArrayBuffer, subZone: string, dutyPosition: string): { rows: ImportRow[]; warnings: string[] } {
+/** Giá trị đặc biệt của ô chọn khu vực: tự nhận diện khu vực theo tiêu đề file Excel. */
+export const ALL_SUB_ZONES = '__ALL__';
+
+export interface SubZoneOption {
+  code: string;
+  name: string;
+  duty: string;
+}
+
+function normToken(s: string): string {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/** Nhận diện khu vực (sub_zone) từ tiêu đề trong file Excel, VD "BÌNH CỨU HỎA PHẠM VI TGM 1", "PHẠM VI TRỰC TGM 1", "PHẠM VI ĐKTT". */
+export function detectSubZoneFromWorkbook(wb: XLSX.WorkBook, subs: SubZoneOption[]): SubZoneOption | null {
+  const titles: string[] = [];
+  for (const name of wb.SheetNames) {
+    const ws = wb.Sheets[name];
+    if (!ws) continue;
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: false }) as Cell[][];
+    // Chỉ xét các dòng tiêu đề đầu trang, bỏ ghi chú dài (VD "Lưu ý: phối hợp với TGM2 … trong phạm vi quản lý")
+    for (let r = 0; r < Math.min(rows.length, 8); r++) {
+      for (const c of rows[r] || []) {
+        if (typeof c !== 'string') continue;
+        const nk = normToken(c);
+        if (!nk.includes('pham vi') || nk.length > 90 || nk.includes('luu y') || nk.includes('quan ly')) continue;
+        titles.push(nk.replace(/\s+/g, ''));
+      }
+    }
+  }
+  if (!titles.length) return null;
+  // Đếm số tiêu đề khớp cho từng khu vực, chọn khu vực khớp nhiều nhất
+  let best: SubZoneOption | null = null;
+  let bestCount = 0;
+  for (const s of subs) {
+    const cands = [s.code, s.name].map((x) => normToken(x).replace(/\s+/g, '')).filter((x) => x.length >= 2);
+    const count = titles.filter((t) => cands.some((c) => t.includes(c))).length;
+    if (count > bestCount) { bestCount = count; best = s; }
+  }
+  return best;
+}
+
+/** Đọc file Excel theo mẫu 5 sổ (BCH (OK), HCH, EXIT, CSSC, Trang thiet bi Ca nhan).
+ *  subZone = ALL_SUB_ZONES (hoặc rỗng) → tự nhận diện khu vực theo tiêu đề file. */
+export function parseWorkbookToRows(data: ArrayBuffer, subZone: string, dutyPosition: string, subs?: SubZoneOption[]): { rows: ImportRow[]; warnings: string[]; sub_zone?: string } {
   const wb = XLSX.read(data, { type: 'array' });
   const rows: ImportRow[] = [];
   const warnings: string[] = [];
-  const base = { sub_zone: subZone, duty_position: dutyPosition };
+  let zone = subZone;
+  let duty = dutyPosition;
+  if (!zone || zone === ALL_SUB_ZONES) {
+    const det = subs && subs.length ? detectSubZoneFromWorkbook(wb, subs) : null;
+    if (!det) throw new Error('Không nhận diện được khu vực trong file Excel (không thấy dòng tiêu đề "PHẠM VI …"). Hãy chọn khu vực cụ thể ở ô "Khu vực".');
+    zone = det.code;
+    duty = det.duty || det.code;
+  }
+  const base = { sub_zone: zone, duty_position: duty };
   for (const name of wb.SheetNames) {
     const n = name.trim();
     if (/^(bìa|bia|trang đầu|trang dau|nhật ký|nhat ky)/i.test(n)) continue;
@@ -288,7 +340,7 @@ export function parseWorkbookToRows(data: ArrayBuffer, subZone: string, dutyPosi
     if (/trang.*(cá nhân|ca nhan)/i.test(n)) { const r = sheetRows(wb, name); if (r) parsePersonal(r, base, rows, warnings); continue; }
     warnings.push(`Bỏ qua sheet không thuộc danh mục: ${name}`);
   }
-  return { rows, warnings };
+  return { rows, warnings, sub_zone: zone };
 }
 
 /** Chuyển dữ liệu seed Sơn La (JSON) thành rows cho importDevices (giữ nguyên qr_code_id). */

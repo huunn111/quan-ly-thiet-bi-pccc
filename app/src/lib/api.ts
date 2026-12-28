@@ -1,4 +1,12 @@
-import type { Workspace } from '../types';
+import type { Device, Workspace } from '../types';
+import { cacheDevice, cacheDevices } from './db';
+
+/** Báo cho AppContext biết máy chủ không tới được / đã tới được lại (để hiện cảnh báo, tự tải lại). */
+function netSignal(ok: boolean): void {
+  try {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(ok ? 'pccc:net-ok' : 'pccc:net-error'));
+  } catch { /* bỏ qua */ }
+}
 
 export class ApiError extends Error {
   code: string;
@@ -49,9 +57,11 @@ export async function callApi<T>(
     });
   } catch (e) {
     clearTimeout(timer);
+    netSignal(false);
     throw new ApiError('NETWORK', 'Mất kết nối tới máy chủ công trình. Kiểm tra mạng và thử lại.');
   }
   clearTimeout(timer);
+  netSignal(true);
   if (!res.ok) {
     throw new ApiError('NETWORK', `Máy chủ trả về lỗi HTTP ${res.status}.`);
   }
@@ -69,6 +79,13 @@ export async function callApi<T>(
   return env.data as T;
 }
 
-export function callWorkspace<T>(ws: Workspace, action: string, payload: Record<string, unknown> = {}, token = '', timeoutMs?: number): Promise<T> {
-  return callApi<T>(ws.api_url, action, payload, token, timeoutMs);
+export async function callWorkspace<T>(ws: Workspace, action: string, payload: Record<string, unknown> = {}, token = '', timeoutMs?: number): Promise<T> {
+  const res = await callApi<T>(ws.api_url, action, payload, token, timeoutMs);
+  // Lưu bản sao thiết bị vào máy để quét QR kiểm tra được khi không có mạng
+  try {
+    const r = res as unknown as { devices?: Device[]; device?: Device };
+    if (action === 'listDevices' && Array.isArray(r?.devices)) cacheDevices(ws.workspace_id, r.devices).catch(() => undefined);
+    else if (action === 'getDevice' && r?.device) cacheDevice(ws.workspace_id, r.device).catch(() => undefined);
+  } catch { /* bỏ qua */ }
+  return res;
 }

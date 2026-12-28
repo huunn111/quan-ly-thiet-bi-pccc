@@ -10,7 +10,7 @@ import { Alert, LoadingBlock, ResultBadge, StatusBadge } from '../components/ui'
 
 export default function DevicesPage() {
   const nav = useNavigate();
-  const { current, auth, config } = useApp();
+  const { current, auth, config, onlineEpoch } = useApp();
   const token = auth?.token || '';
   const period = vnMonth(new Date(), config?.period_start_day);
   const [duty, setDuty] = useState('');
@@ -45,7 +45,7 @@ export default function DevicesPage() {
     } finally {
       setLoading(false);
     }
-  }, [current, token, period, duty, subZone, category, status, search]);
+  }, [current, token, period, duty, subZone, category, status, search, onlineEpoch]);
 
   useEffect(() => {
     const t = window.setTimeout(load, 250);

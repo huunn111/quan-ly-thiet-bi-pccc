@@ -102,7 +102,7 @@ function BarGauge({ percent, inspected, total }: { percent: number; inspected: n
 
 export default function DashboardPage() {
   const nav = useNavigate();
-  const { current, auth, config } = useApp();
+  const { current, auth, config, onlineEpoch } = useApp();
   const startDay = config?.period_start_day || 15;
   const currentPeriod = vnMonth(new Date(), startDay);
   const [periodSel, setPeriodSel] = useState<string | null>(null);
@@ -134,7 +134,7 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [current, token, period, duty]);
+  }, [current, token, period, duty, onlineEpoch]);
 
   useEffect(() => {
     setLoading(true);

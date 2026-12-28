@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useApp, canManage, isOwner } from '../state/AppContext';
-import { callWorkspace, errorMessage } from '../lib/api';
+import { callWorkspace, errorMessage, isNetworkError } from '../lib/api';
+import { getCachedDevice } from '../lib/db';
 import { categoryLabel, cn, daysUntil, formatDate, formatDateTime, formatPeriod, formatPeriodLabel, currentAppBase } from '../lib/utils';
 import type { DeviceDetail, Inspection } from '../types';
 import { AppShell } from '../components/Layout';
@@ -13,7 +14,7 @@ import { buildCardUrl } from '../lib/qr';
 export default function DeviceDetailPage() {
   const nav = useNavigate();
   const { qr = '' } = useParams();
-  const { current, auth, config } = useApp();
+  const { current, auth, config, onlineEpoch } = useApp();
   const token = auth?.token || '';
   const role = auth?.user.role;
   const [detail, setDetail] = useState<DeviceDetail | null>(null);
@@ -34,11 +35,16 @@ export default function DeviceDetailPage() {
       const res = await callWorkspace<DeviceDetail>(current, 'getDevice', { qr_code_id: qr, device_id: qr }, token);
       setDetail(res);
     } catch (e) {
-      setError(errorMessage(e));
+      // Ngoại tuyến: dùng bản sao thiết bị đã lưu trên máy
+      const cached = isNetworkError(e) || (typeof navigator !== 'undefined' && !navigator.onLine)
+        ? await getCachedDevice(current.workspace_id, qr).catch(() => null)
+        : null;
+      if (cached) setDetail({ device: cached, inspections: [], total_inspections: 0, replacements: [], period: '', duty_positions: config?.duty_positions || [] });
+      else setError(errorMessage(e));
     } finally {
       setLoading(false);
     }
-  }, [current, token, qr]);
+  }, [current, token, qr, onlineEpoch, config]);
 
   useEffect(() => { load(); }, [load]);
 

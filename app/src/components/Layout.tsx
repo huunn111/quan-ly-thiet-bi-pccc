@@ -29,7 +29,7 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
 }
 
 function SyncBar() {
-  const { current, sync, runSync, online } = useApp();
+  const { current, sync, runSync, online, serverDown, justReconnected } = useApp();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [items, setItems] = useState<Array<{ id: string; kind: string; message: string; code?: string; at: string }>>([]);
@@ -79,7 +79,8 @@ function SyncBar() {
   let tone = 'bg-pccc-greenSoft text-pccc-greenDark border-pccc-green';
   let label = 'Đã đồng bộ';
   let icon = '✔';
-  if (!online) { tone = 'bg-slate-200 text-slate-700 border-slate-400'; label = 'Đang ngoại tuyến — dữ liệu lưu tạm trên máy'; icon = '○'; }
+  if (!online || serverDown) { tone = 'bg-slate-200 text-slate-700 border-slate-400'; label = 'Đang ngoại tuyến — dữ liệu lưu tạm trên máy'; icon = '○'; }
+  else if (justReconnected) { tone = 'bg-pccc-greenSoft text-pccc-greenDark border-pccc-green'; label = 'Đã khôi phục kết nối — đã tự tải lại dữ liệu'; icon = '✔'; }
   else if (hasIssue) { tone = 'bg-pccc-redSoft text-pccc-redDark border-pccc-red'; label = 'Đồng bộ lỗi — chạm để xem & thử lại'; icon = '✖'; }
   else if (sync.syncing) { tone = 'bg-pccc-amberSoft text-pccc-amberDark border-pccc-amber'; label = 'Đang đồng bộ…'; icon = '↻'; }
   else if (totalPending > 0) { tone = 'bg-pccc-amberSoft text-pccc-amberDark border-pccc-amber'; label = `Đang chờ đồng bộ: ${sync.inspections} bản ghi, ${sync.images} ảnh`; icon = '↻'; }
@@ -116,7 +117,7 @@ function SyncBar() {
           <p className="mb-3 text-xs text-slate-600">Không có bản ghi lỗi. Bản ghi chờ sẽ tự gửi khi có mạng (thử lại mỗi 30 giây).</p>
         )}
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-          <button type="button" className="btn-ghost w-full sm:w-auto" onClick={() => runSync()} disabled={busy || !online}>
+          <button type="button" className="btn-ghost w-full sm:w-auto" onClick={() => runSync()} disabled={busy || !online || serverDown}>
             {busy ? <Spinner /> : null} Đồng bộ ngay
           </button>
           {items.length > 0 ? (

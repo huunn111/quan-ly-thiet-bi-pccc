@@ -4,7 +4,7 @@ import { useApp, canManage } from '../state/AppContext';
 import { callWorkspace, errorMessage } from '../lib/api';
 import { CATEGORY_LABELS, CATEGORY_ORDER } from '../data/checklists';
 import { cn, currentAppBase, cycleMonthsFor, downloadDataUrl, formatDateTime, uuid } from '../lib/utils';
-import { parseWorkbookToRows, type ImportRow } from '../lib/excelImport';
+import { ALL_SUB_ZONES, parseWorkbookToRows, type ImportRow } from '../lib/excelImport';
 import { downloadTagPng, printTagsPdf } from '../lib/printTags';
 import { buildCardUrl } from '../lib/qr';
 import type { Category, Device, DeviceDetail, ImportResult } from '../types';
@@ -50,7 +50,7 @@ function useSubZones(duty: string) {
 /* ------------------------------ Tab: Danh sách ------------------------------ */
 function DevicesTab({ onGo }: { onGo: (tab: string) => void }) {
   const nav = useNavigate();
-  const { current, auth } = useApp();
+  const { current, auth, onlineEpoch } = useApp();
   const token = auth?.token || '';
   const [q, setQ] = useState('');
   const [list, setList] = useState<Device[]>([]);
@@ -65,7 +65,7 @@ function DevicesTab({ onGo }: { onGo: (tab: string) => void }) {
       const res = await callWorkspace<{ devices: Device[] }>(current, 'listDevices', { filters: { search: q.trim() || undefined } }, token);
       setList(res.devices || []);
     } catch (e) { setError(errorMessage(e)); } finally { setLoading(false); }
-  }, [current, token, q]);
+  }, [current, token, q, onlineEpoch]);
 
   useEffect(() => { const t = window.setTimeout(load, 250); return () => window.clearTimeout(t); }, [load]);
 
@@ -338,7 +338,7 @@ function AddEditTab({ mode, qrParam }: { mode: 'add' | 'edit'; qrParam: string }
 
 /* ------------------------------ Tab: In tem QR ------------------------------ */
 function PrintTab() {
-  const { current, auth, config } = useApp();
+  const { current, auth, config, onlineEpoch } = useApp();
   const token = auth?.token || '';
   const [duty, setDuty] = useState('');
   const [subZone, setSubZone] = useState('');
@@ -359,7 +359,7 @@ function PrintTab() {
       } catch (e) { setError(errorMessage(e)); }
     }, 250);
     return () => window.clearTimeout(t);
-  }, [current, token, duty, subZone, category, q]);
+  }, [current, token, duty, subZone, category, q, onlineEpoch]);
 
   const toggle = (d: Device) => setSelected((s) => { const n = { ...s }; if (n[d.id]) delete n[d.id]; else n[d.id] = d; return n; });
   const chosen = Object.values(selected);
@@ -416,7 +416,7 @@ function PrintTab() {
 
 /* ------------------------------ Tab: Nhập hạn hàng loạt ------------------------------ */
 function BulkTab() {
-  const { current, auth, config } = useApp();
+  const { current, auth, config, onlineEpoch } = useApp();
   const token = auth?.token || '';
   const [duty, setDuty] = useState('');
   const [subZone, setSubZone] = useState('');
@@ -440,7 +440,7 @@ function BulkTab() {
       } catch (e) { setError(errorMessage(e)); }
     }, 250);
     return () => window.clearTimeout(t);
-  }, [current, token, duty, subZone, category]);
+  }, [current, token, duty, subZone, category, onlineEpoch]);
 
   const chosen = Object.values(selected);
   const toggle = (d: Device) => setSelected((s) => { const n = { ...s }; if (n[d.id]) delete n[d.id]; else n[d.id] = d; return n; });
@@ -532,7 +532,9 @@ function BulkTab() {
 function ImportTab() {
   const { current, auth, config } = useApp();
   const token = auth?.token || '';
-  const [subZone, setSubZone] = useState(config?.duty_positions?.[0]?.sub_zones?.[0]?.code || '');
+  const [subZone, setSubZone] = useState(ALL_SUB_ZONES);
+  const [file, setFile] = useState<File | null>(null);
+  const [detectedZone, setDetectedZone] = useState('');
   const [fileName, setFileName] = useState('');
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -543,17 +545,23 @@ function ImportTab() {
   const fileRef = useRef<HTMLInputElement>(null);
   const allSubs = useSubZones('');
 
-  const onFile = async (f: File) => {
-    setError(''); setResult(null); setRows([]); setWarnings([]); setFileName(f.name);
+  const parseFile = async (f: File, zone: string) => {
+    setError(''); setResult(null); setRows([]); setWarnings([]); setDetectedZone(''); setFileName(f.name);
     try {
       const buf = await f.arrayBuffer();
-      const sub = allSubs.find((s) => s.code === subZone);
-      const parsed = parseWorkbookToRows(buf, subZone, sub?.duty || subZone);
+      const sub = allSubs.find((s) => s.code === zone);
+      const parsed = parseWorkbookToRows(buf, zone, sub?.duty || zone, allSubs);
       setRows(parsed.rows);
       setWarnings(parsed.warnings);
+      if (parsed.sub_zone) setDetectedZone(parsed.sub_zone);
       if (!parsed.rows.length) setError('Không đọc được dòng thiết bị nào. Kiểm tra tên sheet: BCH (OK), HCH, EXIT, CSSC, Trang thiet bi Ca nhan.');
     } catch (e) { setError(`Không đọc được file Excel: ${errorMessage(e)}`); }
   };
+
+  const onFile = (f: File) => { setFile(f); parseFile(f, subZone); };
+
+  // Đổi khu vực sau khi đã chọn file → đọc lại file theo khu vực mới
+  useEffect(() => { if (file) parseFile(file, subZone); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [subZone]);
 
   const doImport = async () => {
     if (!current || !rows.length) return;
@@ -595,8 +603,12 @@ function ImportTab() {
         <div>
           <label className="label" htmlFor="im-sub">Khu vực (sub_zone) của file Excel</label>
           <select id="im-sub" className="field" value={subZone} onChange={(e) => setSubZone(e.target.value)}>
+            <option value={ALL_SUB_ZONES}>Tất cả khu vực (tự nhận diện theo file)</option>
             {allSubs.map((s) => <option key={s.code} value={s.code}>{s.name} ({s.duty})</option>)}
           </select>
+          {subZone === ALL_SUB_ZONES ? (
+            <p className="mt-1 text-xs text-slate-600">Khu vực được tự nhận diện từ tiêu đề trong file (VD “PHẠM VI TGM 1”, “PHẠM VI ĐKTT”). Nếu file không ghi rõ, hãy chọn khu vực cụ thể.</p>
+          ) : null}
           <p className="mt-1 text-xs text-slate-600">Khóa đối chiếu: <b>mã hiệu (device_code)</b> trong cùng khu vực. Chưa có → tạo mới (sinh QR). Đã có → chỉ cập nhật mô tả/hạn dùng. Thiết bị vắng trong file được giữ nguyên.</p>
         </div>
         <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />
@@ -604,6 +616,9 @@ function ImportTab() {
         {fileName ? (
           <div className="rounded-lg bg-slate-50 p-3 text-sm">
             <div className="font-bold text-pccc-ink">{fileName}</div>
+            {detectedZone ? (
+              <div className="mt-1 text-pccc-ink2">Khu vực nhận diện: <b>{allSubs.find((s) => s.code === detectedZone)?.name || detectedZone}</b></div>
+            ) : null}
             <div className="mt-1 text-pccc-ink2">Đọc được <b>{rows.length}</b> thiết bị{rows.length ? `: ${Object.entries(counts).map(([k, v]) => `${CATEGORY_LABELS[k as Category]} ${v}`).join(', ')}` : ''}</div>
             {warnings.length ? <ul className="mt-1 list-disc pl-4 text-xs text-pccc-amberDark">{warnings.map((w, i) => <li key={i}>{w}</li>)}</ul> : null}
           </div>
@@ -732,7 +747,7 @@ function ExportTab() {
 /* ------------------------------ Tab: Đã thu hồi ------------------------------ */
 function DecommissionedTab() {
   const nav = useNavigate();
-  const { current, auth } = useApp();
+  const { current, auth, onlineEpoch } = useApp();
   const token = auth?.token || '';
   const [list, setList] = useState<Device[]>([]);
   const [loading, setLoading] = useState(true);
@@ -746,7 +761,7 @@ function DecommissionedTab() {
       const res = await callWorkspace<{ devices: Device[] }>(current, 'listDevices', { filters: { status: 'DECOMMISSIONED' } }, token);
       setList(res.devices || []);
     } catch (e) { setError(errorMessage(e)); } finally { setLoading(false); }
-  }, [current, token]);
+  }, [current, token, onlineEpoch]);
 
   useEffect(() => { load(); }, [load]);
 

@@ -28,6 +28,12 @@ interface AppContextValue {
   sync: SyncState;
   ready: boolean;
   online: boolean;
+  /** Máy chủ công trình không tới được (mất mạng hoặc lỗi mạng khi gọi API). */
+  serverDown: boolean;
+  /** Tăng lên mỗi khi kết nối máy chủ được khôi phục — các trang dùng làm phụ thuộc để tự tải lại. */
+  onlineEpoch: number;
+  /** Vừa khôi phục kết nối trong vài giây gần đây (để hiện thông báo). */
+  justReconnected: boolean;
   addWorkspace: (p: { api_url: string; tenant_id: string; org_name?: string; app_base_url?: string }) => Workspace;
   removeWorkspace: (workspaceId: string) => void;
   switchWorkspace: (workspaceId: string) => void;
@@ -60,6 +66,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [ready, setReady] = useState(false);
   const [online, setOnline] = useState<boolean>(typeof navigator === 'undefined' ? true : navigator.onLine);
+  const [serverDown, setServerDown] = useState(false);
+  const [onlineEpoch, setOnlineEpoch] = useState(0);
+  const [justReconnected, setJustReconnected] = useState(false);
+  const serverDownRef = useRef(false);
+  const reconnectTimerRef = useRef<number | undefined>(undefined);
   const [sync, setSync] = useState<SyncState>({ inspections: 0, images: 0, replacements: 0, errors: 0, syncing: false, lastSyncAt: '', lastError: '' });
   const syncingRef = useRef(false);
   const currentRef = useRef<Workspace | null>(null);
@@ -221,16 +232,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [setAuthFor]);
 
-  // Theo dõi mạng
+  // Theo dõi mạng + tín hiệu mất/có kết nối máy chủ từ api.ts
+  const markServerDown = useCallback(() => {
+    if (serverDownRef.current) return;
+    serverDownRef.current = true;
+    setServerDown(true);
+  }, []);
+
+  const markServerUp = useCallback(() => {
+    if (!serverDownRef.current) return;
+    serverDownRef.current = false;
+    setServerDown(false);
+    setOnlineEpoch((n) => n + 1);
+    setJustReconnected(true);
+    window.clearTimeout(reconnectTimerRef.current);
+    reconnectTimerRef.current = window.setTimeout(() => setJustReconnected(false), 6000);
+  }, []);
+
   useEffect(() => {
     const on = () => { setOnline(true); runSync(true); };
-    const off = () => setOnline(false);
+    const off = () => { setOnline(false); markServerDown(); };
+    const onNetError = () => markServerDown();
+    const onNetOk = () => markServerUp();
     window.addEventListener('online', on);
     window.addEventListener('offline', off);
-    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
-  }, [runSync]);
+    window.addEventListener('pccc:net-error', onNetError);
+    window.addEventListener('pccc:net-ok', onNetOk);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+      window.removeEventListener('pccc:net-error', onNetError);
+      window.removeEventListener('pccc:net-ok', onNetOk);
+      window.clearTimeout(reconnectTimerRef.current);
+    };
+  }, [runSync, markServerDown, markServerUp]);
 
-  // Khi có workspace + phiên: lấy getMe, đồng bộ hàng đợi; retry mỗi 30 giây
+  // Khi có workspace + phiên: lấy getMe, đồng bộ hàng đợi; retry mỗi 30 giây; chạy lại khi khôi phục kết nối
   useEffect(() => {
     if (!current || !auth) return;
     refreshMe().catch(() => undefined);
@@ -239,10 +276,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (navigator.onLine) runSync(true).catch(() => undefined);
     }, 30000);
     return () => window.clearInterval(timer);
-  }, [current?.workspace_id, auth?.token, refreshMe, runSync]);
+  }, [current?.workspace_id, auth?.token, refreshMe, runSync, onlineEpoch]);
+
+  // Máy chủ không tới được (kể cả khi máy vẫn báo có Wi-Fi/4G): thử gọi lại mỗi 15 giây để phát hiện khi có mạng trở lại
+  useEffect(() => {
+    if (!serverDown || !current || !auth) return;
+    const timer = window.setInterval(() => {
+      refreshMe().catch(() => undefined);
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [serverDown, current?.workspace_id, auth?.token, refreshMe]);
+
+  // Nạp sẵn toàn bộ danh sách thiết bị về máy để quét QR kiểm tra được khi không có mạng
+  useEffect(() => {
+    if (!current || !auth) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    callWorkspace<{ devices: unknown[] }>(current, 'listDevices', { filters: {} }, auth.token).catch(() => undefined);
+  }, [current?.workspace_id, auth?.token, onlineEpoch]);
 
   const value: AppContextValue = {
-    workspaces, current, auth, config, sync, ready, online,
+    workspaces, current, auth, config, sync, ready, online, serverDown, onlineEpoch, justReconnected,
     addWorkspace, removeWorkspace, switchWorkspace, setAuthFor, updateWorkspaceTenant, setUser, updateConfigCache, refreshMe, logout, refreshSync, runSync,
   };
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

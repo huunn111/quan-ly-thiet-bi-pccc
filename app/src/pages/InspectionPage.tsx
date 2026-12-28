@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '../state/AppContext';
-import { callWorkspace, errorMessage } from '../lib/api';
+import { callWorkspace, errorMessage, isNetworkError } from '../lib/api';
 import { CHECKLISTS, CO2_WEIGHT_HINTS } from '../data/checklists';
 import { compressImage, cn, formatDateTime, formatPeriod, formatPeriodLabel, uuid, vnMonth } from '../lib/utils';
-import { getDb } from '../lib/db';
+import { getCachedDevice, getDb } from '../lib/db';
 import { hapticSuccess, hapticTap } from '../lib/haptics';
 import type { ChecklistItemResult, DeviceDetail, Inspection, InspectionResult } from '../types';
 import { AppShell } from '../components/Layout';
@@ -19,11 +19,12 @@ interface LocalImage {
 export default function InspectionPage() {
   const nav = useNavigate();
   const { deviceId = '' } = useParams();
-  const { current, auth, config, runSync, refreshSync } = useApp();
+  const { current, auth, config, runSync, refreshSync, onlineEpoch } = useApp();
   const token = auth?.token || '';
   const [detail, setDetail] = useState<DeviceDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [offline, setOffline] = useState(false);
 
   const [checks, setChecks] = useState<Record<string, InspectionResult | ''>>({});
   const [yellowGauge, setYellowGauge] = useState(false);
@@ -42,17 +43,33 @@ export default function InspectionPage() {
   useEffect(() => {
     (async () => {
       if (!current || !token) return;
+      // Đang ngoại tuyến: dùng bản sao thiết bị đã lưu trên máy ngay, không chờ gọi mạng
+      const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+      const useCache = async (): Promise<boolean> => {
+        const cached = await getCachedDevice(current.workspace_id, deviceId).catch(() => null);
+        if (!cached) return false;
+        setDetail({ device: cached, inspections: [], total_inspections: 0, replacements: [], period: '', duty_positions: [] });
+        setOffline(true);
+        setError('');
+        setCsscTotal(cached.total_bulbs !== null && cached.total_bulbs !== undefined ? String(cached.total_bulbs) : '');
+        return true;
+      };
       try {
+        if (isOffline && (await useCache())) { setLoading(false); return; }
         const res = await callWorkspace<DeviceDetail>(current, 'getDevice', { device_id: deviceId }, token);
         setDetail(res);
+        setOffline(false);
+        setError('');
         setCsscTotal(res.device.total_bulbs !== null && res.device.total_bulbs !== undefined ? String(res.device.total_bulbs) : '');
       } catch (e) {
-        setError(errorMessage(e));
+        // Vừa mất kết nối: dùng bản sao thiết bị đã lưu trên máy để vẫn kiểm tra được
+        const handled = isNetworkError(e) ? await useCache() : false;
+        if (!handled) setError(errorMessage(e));
       } finally {
         setLoading(false);
       }
     })();
-  }, [current, token, deviceId]);
+  }, [current, token, deviceId, onlineEpoch]);
 
   const device = detail?.device;
   const items = device ? CHECKLISTS[device.category] || [] : [];
@@ -148,7 +165,7 @@ export default function InspectionPage() {
         }
       });
       await hapticSuccess();
-      setSaved({ record, offlineQueued: !navigator.onLine });
+      setSaved({ record, offlineQueued: offline || !navigator.onLine });
       await refreshSync();
       runSync().catch(() => undefined);
     } catch (e) {
@@ -214,6 +231,7 @@ export default function InspectionPage() {
   return (
     <AppShell title={device.device_name} subtitle={`${device.qr_code_id} • ${device.device_code}`} back={() => nav(-1)}>
       {error ? <Alert className="mb-3">{error}</Alert> : null}
+      {offline ? <Alert tone="info" className="mb-3">Đang ngoại tuyến — dùng thông tin thiết bị lưu trên máy. Kết quả kiểm tra sẽ lưu vào hàng đợi và tự đồng bộ khi có mạng.</Alert> : null}
 
       <div className="tag-card mb-3 p-3 pl-4" style={{ ['--tag-color' as string]: '#0F172A' }}>
         <div className="flex items-start justify-between gap-2">

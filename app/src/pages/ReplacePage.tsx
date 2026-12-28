@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '../state/AppContext';
 import { callWorkspace, isNetworkError, errorMessage } from '../lib/api';
 import { cn, cycleMonthsFor, formatDate, uuid, todayVnYmd } from '../lib/utils';
-import { getDb } from '../lib/db';
+import { getCachedDevice, getDb } from '../lib/db';
 import type { CabinetComponent, DeviceDetail } from '../types';
 import { AppShell } from '../components/Layout';
 import { Alert, LoadingBlock } from '../components/ui';
@@ -34,7 +34,7 @@ function textToComponents(text: string): CabinetComponent[] {
 export default function ReplacePage() {
   const nav = useNavigate();
   const { deviceId = '' } = useParams();
-  const { current, auth, config, runSync, refreshSync } = useApp();
+  const { current, auth, config, runSync, refreshSync, onlineEpoch } = useApp();
   const token = auth?.token || '';
   const [detail, setDetail] = useState<DeviceDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,26 +52,38 @@ export default function ReplacePage() {
   useEffect(() => {
     (async () => {
       if (!current || !token) return;
+      let res: DeviceDetail | null = null;
       try {
-        const res = await callWorkspace<DeviceDetail>(current, 'getDevice', { device_id: deviceId }, token);
-        setDetail(res);
-        const d = res.device;
-        setForm({
-          device_code: d.device_code || '', device_name: d.device_name || '', specifications: d.specifications || '',
-          origin_country: d.origin_country || '', commissioned_date: d.commissioned_date || '',
-          quantity: String(d.quantity || 1), inspection_stamp_no: d.inspection_stamp_no || '',
-          last_recharge_date: d.last_recharge_date || '', expiry_date: d.expiry_date || '',
-          total_bulbs: d.total_bulbs !== null && d.total_bulbs !== undefined ? String(d.total_bulbs) : '',
-          components: componentsToText(d.cabinet_components),
-          confirmed_by_name: auth?.user.full_name || '', reason: '',
-        });
+        res = await callWorkspace<DeviceDetail>(current, 'getDevice', { device_id: deviceId }, token);
       } catch (e) {
-        setError(errorMessage(e));
+        // Ngoại tuyến: dùng bản sao thiết bị đã lưu trên máy; thao tác sẽ vào hàng đợi đồng bộ
+        if (isNetworkError(e) || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+          const cached = await getCachedDevice(current.workspace_id, deviceId).catch(() => null);
+          if (cached) res = { device: cached, inspections: [], total_inspections: 0, replacements: [], period: '', duty_positions: [] };
+          else setError(errorMessage(e));
+        } else {
+          setError(errorMessage(e));
+        }
+      }
+      try {
+        if (res) {
+          setDetail(res);
+          const d = res.device;
+          setForm({
+            device_code: d.device_code || '', device_name: d.device_name || '', specifications: d.specifications || '',
+            origin_country: d.origin_country || '', commissioned_date: d.commissioned_date || '',
+            quantity: String(d.quantity || 1), inspection_stamp_no: d.inspection_stamp_no || '',
+            last_recharge_date: d.last_recharge_date || '', expiry_date: d.expiry_date || '',
+            total_bulbs: d.total_bulbs !== null && d.total_bulbs !== undefined ? String(d.total_bulbs) : '',
+            components: componentsToText(d.cabinet_components),
+            confirmed_by_name: auth?.user.full_name || '', reason: '',
+          });
+        }
       } finally {
         setLoading(false);
       }
     })();
-  }, [current, token, deviceId, auth?.user.full_name]);
+  }, [current, token, deviceId, auth?.user.full_name, onlineEpoch]);
 
   const device = detail?.device;
   const isCssc = device?.category === 'CHIEU_SANG_SU_CO';

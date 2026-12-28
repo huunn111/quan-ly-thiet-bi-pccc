@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../state/AppContext';
-import { callWorkspace, ApiError, errorMessage } from '../lib/api';
+import { callWorkspace, ApiError, errorMessage, isNetworkError } from '../lib/api';
+import { getCachedDevice, searchCachedDevices } from '../lib/db';
 import { parseQrText } from '../lib/qr';
 import { cn, normalizeApiUrl } from '../lib/utils';
 import type { Device, DeviceDetail } from '../types';
@@ -13,7 +14,8 @@ import { hapticTap } from '../lib/haptics';
 export default function ScanPage() {
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
-  const { current, auth } = useApp();
+  const { current, auth, online, serverDown } = useApp();
+  const offline = !online || serverDown;
   const token = auth?.token || '';
   const mode: 'inspect' | 'view' = params.get('mode') === 'view' ? 'view' : 'inspect';
 
@@ -38,7 +40,24 @@ export default function ScanPage() {
       return;
     }
     setBusy(true);
+    // Tra bản sao thiết bị đã lưu trên máy; trả về true nếu đã điều hướng được
+    const openCached = async (): Promise<boolean> => {
+      const cached = await getCachedDevice(current.workspace_id, qr).catch(() => null);
+      if (!cached) return false;
+      if (cached.decommissioned_at || cached.computed_status === 'DECOMMISSIONED') {
+        rescan({ tone: 'warn', text: `Vị trí ${qr} đã thu hồi — ngừng sử dụng, không thể kiểm tra.` });
+        return true;
+      }
+      nav(`/inspect/${encodeURIComponent(cached.id)}`);
+      return true;
+    };
     try {
+      // Đang ngoại tuyến: tra máy ngay, không chờ gọi mạng
+      if (offline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+        if (await openCached()) return;
+        rescan({ tone: 'error', text: 'Không có kết nối mạng và chưa có dữ liệu thiết bị này trên máy. Hãy kết nối mạng ít nhất một lần (để app tải danh sách thiết bị về máy) rồi quét lại.' });
+        return;
+      }
       const res = await callWorkspace<DeviceDetail>(current, 'getDevice', { qr_code_id: qr }, token);
       if (res.device.decommissioned_at) {
         rescan({ tone: 'warn', text: `Vị trí ${qr} đã thu hồi — ngừng sử dụng, không thể kiểm tra.` });
@@ -46,12 +65,18 @@ export default function ScanPage() {
       }
       nav(`/inspect/${encodeURIComponent(res.device.id)}`);
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'NOT_FOUND') rescan({ tone: 'error', text: 'Mã QR không thuộc công trình này.' });
-      else rescan({ tone: 'error', text: errorMessage(e) });
+      if (e instanceof ApiError && e.code === 'NOT_FOUND') { rescan({ tone: 'error', text: 'Mã QR không thuộc công trình này.' }); return; }
+      // Vừa mất kết nối: dùng bản sao thiết bị đã lưu trên máy để vẫn mở checklist kiểm tra
+      if (isNetworkError(e)) {
+        if (await openCached()) return;
+        rescan({ tone: 'error', text: 'Không có kết nối mạng và chưa có dữ liệu thiết bị này trên máy. Hãy kết nối mạng ít nhất một lần (để app tải danh sách thiết bị về máy) rồi quét lại.' });
+        return;
+      }
+      rescan({ tone: 'error', text: errorMessage(e) });
     } finally {
       setBusy(false);
     }
-  }, [current, token, mode, nav]);
+  }, [current, token, mode, nav, offline]);
 
   const onDecode = async (text: string) => {
     const parsed = parseQrText(text);
@@ -84,7 +109,8 @@ export default function ScanPage() {
       const res = await callWorkspace<{ devices: Device[] }>(current, 'listDevices', { filters: { search: q } }, token);
       setResults((res.devices || []).slice(0, 30));
     } catch {
-      setResults([]);
+      // Ngoại tuyến: tìm trong danh sách thiết bị đã lưu trên máy
+      setResults(await searchCachedDevices(current.workspace_id, q).catch(() => []));
     } finally {
       setSearching(false);
     }
@@ -115,6 +141,10 @@ export default function ScanPage() {
           Xem thông tin
         </button>
       </div>
+
+      {offline ? (
+        <Alert tone="info" className="mb-3">Đang ngoại tuyến — vẫn quét QR kiểm tra được bằng danh sách thiết bị đã lưu trên máy; kết quả sẽ tự đồng bộ khi có mạng.</Alert>
+      ) : null}
 
       {message ? (
         <Alert tone={message.tone === 'error' ? 'error' : message.tone === 'warn' ? 'warn' : 'info'} className="mb-3">
