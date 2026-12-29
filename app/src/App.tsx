@@ -11,7 +11,7 @@ import ScanPage from './pages/ScanPage';
 import InspectionPage from './pages/InspectionPage';
 import ReplacePage from './pages/ReplacePage';
 import CardPage from './pages/CardPage';
-import AdminDevicesPage from './pages/AdminDevicesPage';
+import AdminDevicesPage, { EditDevicePage } from './pages/AdminDevicesPage';
 import UsersPage from './pages/UsersPage';
 import ConfigPage from './pages/ConfigPage';
 import SettingsPage from './pages/SettingsPage';
@@ -42,6 +42,7 @@ export default function App() {
       <Route path="/" element={<RequireWorkspace><RequireAuth><DashboardPage /></RequireAuth></RequireWorkspace>} />
       <Route path="/devices" element={<RequireWorkspace><RequireAuth><DevicesPage /></RequireAuth></RequireWorkspace>} />
       <Route path="/device/:qr" element={<RequireWorkspace><RequireAuth><DeviceDetailPage /></RequireAuth></RequireWorkspace>} />
+      <Route path="/device/:qr/edit" element={<RequireWorkspace><RequireAuth><EditDevicePage /></RequireAuth></RequireWorkspace>} />
       <Route path="/scan" element={<RequireWorkspace><RequireAuth><ScanPage /></RequireAuth></RequireWorkspace>} />
       <Route path="/inspect/:deviceId" element={<RequireWorkspace><RequireAuth><InspectionPage /></RequireAuth></RequireWorkspace>} />
       <Route path="/replace/:deviceId" element={<RequireWorkspace><RequireAuth><ReplacePage /></RequireAuth></RequireWorkspace>} />

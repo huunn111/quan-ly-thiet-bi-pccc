@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApp, canManage } from '../state/AppContext';
 import { callWorkspace, errorMessage } from '../lib/api';
 import { CATEGORY_LABELS, CATEGORY_ORDER } from '../data/checklists';
@@ -135,7 +135,7 @@ function textToComponents(text: string) {
   }).filter((c) => c.name);
 }
 
-function AddEditTab({ mode, qrParam }: { mode: 'add' | 'edit'; qrParam: string }) {
+export function AddEditTab({ mode, qrParam, onSaved }: { mode: 'add' | 'edit'; qrParam: string; onSaved?: () => void }) {
   const { current, auth, config } = useApp();
   const token = auth?.token || '';
   const [form, setForm] = useState<DeviceFormState>({ ...EMPTY_FORM, duty_position: config?.duty_positions?.[0]?.code || '', sub_zone: config?.duty_positions?.[0]?.sub_zones?.[0]?.code || '' });
@@ -195,10 +195,11 @@ function AddEditTab({ mode, qrParam }: { mode: 'add' | 'edit'; qrParam: string }
         setCreated(res.device);
         setForm({ ...EMPTY_FORM, duty_position: form.duty_position, sub_zone: form.sub_zone });
       } else {
-        setError('');
         setOriginal(res.device);
         setAdminPin('');
-        alert(res.unchanged ? 'Không có thay đổi nào.' : 'Đã lưu thay đổi thiết bị.');
+        if (res.unchanged) setError('Không có thay đổi nào.');
+        else if (onSaved) onSaved();
+        else alert('Đã lưu thay đổi thiết bị.');
       }
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
@@ -225,6 +226,7 @@ function AddEditTab({ mode, qrParam }: { mode: 'add' | 'edit'; qrParam: string }
       ) : null}
 
       {mode === 'edit' && !qrParam ? <Alert tone="info">Chọn thiết bị từ danh sách (tab Danh sách) rồi bấm "Sửa thông tin", hoặc mở từ màn hình chi tiết thiết bị.</Alert> : null}
+
 
       {(mode === 'add' || qrParam) ? (
         <div className="panel space-y-3 p-3">
@@ -838,6 +840,21 @@ export default function AdminDevicesPage() {
       {tab === 'import' ? <ImportTab /> : null}
       {tab === 'export' ? <ExportTab /> : null}
       {tab === 'decommissioned' ? <DecommissionedTab /> : null}
+    </AppShell>
+  );
+}
+
+/** Trang Sửa thông tin thiết bị (mở từ màn hình chi tiết thiết bị), dành cho Admin / Co-Admin */
+export function EditDevicePage() {
+  const nav = useNavigate();
+  const { qr = '' } = useParams();
+  const { auth } = useApp();
+  if (!canManage(auth?.user.role)) {
+    return <AppShell title="Sửa thông tin thiết bị" back={() => nav(-1)}><Alert tone="warn">Bạn không có quyền sửa thông tin thiết bị.</Alert></AppShell>;
+  }
+  return (
+    <AppShell title="Sửa thông tin thiết bị" subtitle={qr} back={() => nav(-1)}>
+      <AddEditTab key={qr} mode="edit" qrParam={qr} onSaved={() => nav(`/device/${encodeURIComponent(qr)}`, { replace: true })} />
     </AppShell>
   );
 }

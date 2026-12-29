@@ -174,6 +174,9 @@ export default function DeviceDetailPage() {
         {canManage(role) && !decommissioned ? (
           <button type="button" className="btn-dark" onClick={() => nav(`/replace/${encodeURIComponent(d.id)}`)}>Thay mới / Nạp sạc</button>
         ) : null}
+        {canManage(role) ? (
+          <button type="button" className={cn('btn-ghost', decommissioned && 'col-span-2')} onClick={() => nav(`/device/${encodeURIComponent(d.qr_code_id)}/edit`)}>Sửa thông tin thiết bị</button>
+        ) : null}
         <button type="button" className="btn-ghost" onClick={printSingle}>Tải tem PNG</button>
         <button type="button" className="btn-ghost" onClick={printPdf}>In tem PDF</button>
         {canManage(role) && !decommissioned ? (

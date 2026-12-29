@@ -36,6 +36,7 @@ export default function ConfigPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  const [pinOpen, setPinOpen] = useState(false);
   const [pinOld, setPinOld] = useState('');
   const [pinNew, setPinNew] = useState('');
   const [pinNew2, setPinNew2] = useState('');
@@ -344,15 +345,22 @@ export default function ConfigPage() {
       </section>
 
       {/* 4. Admin PIN */}
-      <section className="panel mb-3 space-y-3 p-3">
-        <h2 className="text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Mã PIN quản trị (Admin PIN, 6 chữ số)</h2>
-        <p className="text-xs text-slate-600">Dùng để sửa định danh gốc thiết bị và thực hiện Xóa toàn bộ danh sách thiết bị. Không chia sẻ PIN cho NVVH.</p>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div><label className="label" htmlFor="pin-old">PIN hiện tại</label><PasswordField id="pin-old" inputMode="numeric" maxLength={6} className="font-mono" value={pinOld} onChange={(e) => setPinOld(e.target.value.replace(/\D/g, ''))} autoComplete="off" /></div>
-          <div><label className="label" htmlFor="pin-new">PIN mới</label><PasswordField id="pin-new" inputMode="numeric" maxLength={6} className="font-mono" value={pinNew} onChange={(e) => setPinNew(e.target.value.replace(/\D/g, ''))} autoComplete="off" /></div>
-          <div><label className="label" htmlFor="pin-new2">Nhập lại PIN mới</label><PasswordField id="pin-new2" inputMode="numeric" maxLength={6} className="font-mono" value={pinNew2} onChange={(e) => setPinNew2(e.target.value.replace(/\D/g, ''))} autoComplete="off" /></div>
-        </div>
-        <button type="button" className="btn-dark w-full" disabled={busy === 'pin' || pinOld.length !== 6 || pinNew.length !== 6} onClick={changePin}>{busy === 'pin' ? <Spinner /> : null} Đổi Admin PIN</button>
+      <section className="panel mb-3 p-3">
+        <button type="button" className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left" aria-expanded={pinOpen} onClick={() => setPinOpen((v) => !v)}>
+          <span className="text-sm font-extrabold uppercase tracking-wide text-pccc-ink">Mã PIN quản trị (Admin PIN, 6 chữ số)</span>
+          <span aria-hidden className="text-sm text-slate-500">{pinOpen ? '▾' : '▸'}</span>
+        </button>
+        {pinOpen ? (
+          <div className="mt-3 space-y-3">
+            <p className="text-xs text-slate-600">Dùng để sửa định danh gốc thiết bị và thực hiện Xóa toàn bộ danh sách thiết bị. Không chia sẻ PIN cho NVVH.</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div><label className="label" htmlFor="pin-old">PIN hiện tại</label><PasswordField id="pin-old" inputMode="numeric" maxLength={6} className="font-mono" value={pinOld} onChange={(e) => setPinOld(e.target.value.replace(/\D/g, ''))} autoComplete="off" /></div>
+              <div><label className="label" htmlFor="pin-new">PIN mới</label><PasswordField id="pin-new" inputMode="numeric" maxLength={6} className="font-mono" value={pinNew} onChange={(e) => setPinNew(e.target.value.replace(/\D/g, ''))} autoComplete="off" /></div>
+              <div><label className="label" htmlFor="pin-new2">Nhập lại PIN mới</label><PasswordField id="pin-new2" inputMode="numeric" maxLength={6} className="font-mono" value={pinNew2} onChange={(e) => setPinNew2(e.target.value.replace(/\D/g, ''))} autoComplete="off" /></div>
+            </div>
+            <button type="button" className="btn-dark w-full" disabled={busy === 'pin' || pinOld.length !== 6 || pinNew.length !== 6} onClick={changePin}>{busy === 'pin' ? <Spinner /> : null} Đổi Admin PIN</button>
+          </div>
+        ) : null}
       </section>
 
       {/* 5. Sao lưu */}

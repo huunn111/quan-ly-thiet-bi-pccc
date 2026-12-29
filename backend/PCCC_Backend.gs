@@ -85,7 +85,7 @@ function categoryLabel_(category) {
 /**
  * Code.gs — Điểm vào Web App: doGet / doPost, định tuyến action, setup(), onOpen(), sao lưu.
  */
-var APP_VERSION = '1.3.0';
+var APP_VERSION = '1.4.0';
 var SCHEMA_VERSION = '5.0';
 var TZ = 'Asia/Ho_Chi_Minh';
 var DEFAULT_SESSION_DAYS = 30;

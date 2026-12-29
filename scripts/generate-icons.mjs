@@ -1,93 +1,173 @@
-// Sinh icon PWA (192px, 512px) không cần thư viện ngoài — vẽ bằng pixel + nén zlib.
-import { deflateSync } from 'node:zlib';
-import { writeFileSync, mkdirSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+// Sinh bộ icon app (PWA + Android APK) và ảnh splash từ một bản vẽ SVG duy nhất.
+// Render bằng Chrome headless (cần cài Chrome/Chromium; đặt biến môi trường CHROME nếu khác đường dẫn mặc định).
+// Chạy: node scripts/generate-icons.mjs
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = resolve(root, 'app/public');
-mkdirSync(outDir, { recursive: true });
+const publicDir = resolve(root, 'app/public');
+const resDir = resolve(root, 'app/android/app/src/main/res');
 
-function crc32(buf) {
-  let c, crc = 0xffffffff;
-  for (let n = 0; n < buf.length; n++) {
-    c = (crc ^ buf[n]) & 0xff;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    crc = (crc >>> 8) ^ c;
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
-function chunk(type, data) {
-  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
-  const td = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td));
-  return Buffer.concat([len, td, crc]);
-}
-function encodePng(size, rgba) {
-  const raw = Buffer.alloc((size * 4 + 1) * size);
-  for (let y = 0; y < size; y++) {
-    raw[y * (size * 4 + 1)] = 0;
-    rgba.copy(raw, y * (size * 4 + 1) + 1, y * size * 4, (y + 1) * size * 4);
-  }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0); ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0)),
-  ]);
+const CHROME = [
+  process.env.CHROME,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+].find((p) => p && existsSync(p));
+if (!CHROME) {
+  console.error('Không tìm thấy Chrome. Đặt biến môi trường CHROME trỏ tới chrome.exe / google-chrome.');
+  process.exit(1);
 }
 
-const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const DARK = hex('#0F172A'), RED = hex('#DC2626'), WHITE = [255, 255, 255];
+const work = mkdtempSync(join(tmpdir(), 'pccc-icons-'));
+let seq = 0;
 
-// Các hình trong hệ toạ độ 512×512: [x, y, w, h, bán kính góc, màu]
-function shapes() {
-  const s = [];
-  s.push([0, 0, 512, 512, 0, DARK]);
-  s.push([40, 40, 432, 432, 72, RED]);
-  s.push([250, 104, 12, 44, 6, WHITE]);          // cần van
-  s.push([196, 140, 120, 56, 16, WHITE]);        // nắp bình
-  s.push([196, 196, 120, 200, 24, WHITE]);       // thân bình
-  s.push([256, 232, 2, 2, 1, RED]);              // tâm ngọn lửa (gốc tam giác)
-  s.push([256, 300, 84, 84, 42, RED]);           // bầu ngọn lửa
-  s.push([256, 236, 34, 60, 17, RED]);           // thân ngọn lửa
-  return s;
+function render(svg, outPath, w, h, { transparent = false, skipIfExists = false } = {}) {
+  if (skipIfExists && existsSync(outPath)) return;
+  mkdirSync(dirname(outPath), { recursive: true });
+  const svgPath = join(work, `i${++seq}.svg`);
+  const pngPath = join(work, `i${seq}.png`);
+  writeFileSync(svgPath, svg);
+  execFileSync(CHROME, [
+    '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+    '--force-device-scale-factor=1', `--window-size=${w},${h}`,
+    ...(transparent ? ['--default-background-color=00000000'] : []),
+    `--screenshot=${pngPath}`,
+    pathToFileURL(svgPath).href,
+  ], { stdio: 'ignore', timeout: 60000 });
+  const png = readFileSync(pngPath);
+  const pw = png.readUInt32BE(16), ph = png.readUInt32BE(20);
+  if (pw !== w || ph !== h) throw new Error(`Render sai kích thước ${outPath}: ${pw}x${ph} (mong đợi ${w}x${h})`);
+  writeFileSync(outPath, png);
+  console.log('wrote', outPath.replace(root + '\\', '').replace(root + '/', ''), `${w}x${h}`);
 }
 
-function insideRoundRect(px, py, x, y, w, h, r) {
-  if (px < x || py < y || px > x + w || py > y + h) return false;
-  const cx = Math.min(Math.max(px, x + r), x + w - r);
-  const cy = Math.min(Math.max(py, y + r), y + h - r);
-  if (px === cx || py === cy) return true;
-  return (px - cx) ** 2 + (py - cy) ** 2 <= r * r;
+/* ---------- Bản vẽ: bình chữa cháy trắng cách điệu, ngọn lửa cắt xuyên, trên nền đỏ gradient ---------- */
+const DEFS = `
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#EF4444"/><stop offset="0.45" stop-color="#DC2626"/><stop offset="1" stop-color="#991B1B"/>
+  </linearGradient>
+  <radialGradient id="glow" cx="0.26" cy="0.18" r="0.7">
+    <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+  </radialGradient>`;
+
+// Khối bình chữa cháy trong hệ toạ độ 100×100 (tâm khoảng 50; 50.75)
+const GLYPH = `
+  <mask id="flameHole" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+    <rect x="0" y="0" width="100" height="100" fill="#fff"/>
+    <path d="M45 52 C 46.5 58.5 55 62 55 71 a10 10 0 1 1 -20 0 c0 -5.5 2.5 -9.5 6 -13.5 c 0.9 4.6 2.7 7 5 8.2 c -1.7 -5.2 -0.9 -9.8 0 -14.2 z" fill="#000"/>
+  </mask>
+  <g fill="#fff">
+    <g mask="url(#flameHole)"><rect x="28" y="40" width="34" height="52" rx="10"/></g>
+    <rect x="38.5" y="28" width="13" height="15" rx="3.5"/>
+    <rect x="33" y="18" width="24" height="11" rx="5"/>
+    <path d="M48 20 L80 9.5 L82.2 15.6 L50.5 26 Z"/>
+    <circle cx="26" cy="23.5" r="6.6" fill="none" stroke="#fff" stroke-width="3.2"/>
+    <rect x="26" y="21.9" width="9" height="3.2"/>
+    <path d="M57 23 C 74 27 84 43 78 62" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+    <path d="M74.4 64.2 L80.6 62.7 L80.4 76.4 L70.6 73.4 Z"/>
+  </g>`;
+
+/** Khối glyph, đặt tâm tại (cx, cy) và phóng to/thu nhỏ theo scale */
+const glyph = (scale, cx, cy) => `<g transform="translate(${cx} ${cy}) scale(${scale}) translate(-50 -50.75)">${GLYPH}</g>`;
+
+const svgDoc = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs>${DEFS}</defs>${body}</svg>`;
+
+// Ô vuông bo góc (dùng cho favicon, icon APK cũ API<26, ảnh splash)
+const tile = (size, glyphScale = 1) => svgDoc(size, size,
+  `<rect width="${size}" height="${size}" rx="${size * 0.22}" fill="url(#bg)"/>
+   <rect width="${size}" height="${size}" rx="${size * 0.22}" fill="url(#glow)"/>
+   ${glyph(glyphScale * size / 100, size / 2, size / 2)}`);
+
+// Ô vuông tràn viền (PWA any / maskable / apple-touch-icon)
+const fullSquare = (size, glyphScale) => svgDoc(size, size,
+  `<rect width="${size}" height="${size}" fill="url(#bg)"/>
+   <rect width="${size}" height="${size}" fill="url(#glow)"/>
+   ${glyph(glyphScale * size / 100, size / 2, size / 2)}`);
+
+// Icon tròn (APK cũ ic_launcher_round)
+const roundIcon = (size) => svgDoc(size, size,
+  `<clipPath id="round"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}"/></clipPath>
+   <g clip-path="url(#round)">
+     <rect width="${size}" height="${size}" fill="url(#bg)"/>
+     <rect width="${size}" height="${size}" fill="url(#glow)"/>
+     ${glyph(0.82 * size / 100, size / 2, size / 2)}
+   </g>`);
+
+// Lớp trước của adaptive icon: nền trong suốt, canvas 108×108, glyph nằm gọn trong vùng an toàn (vòng tròn 66dp)
+const adaptiveForeground = (px) => {
+  const s = px / 108;
+  return svgDoc(px, px, `<g transform="scale(${s})">${glyph(0.63, 54, 54)}</g>`);
+};
+// Lớp nền của adaptive icon: nền đỏ tràn viền
+const adaptiveBackground = (px) => {
+  const s = px / 108;
+  return svgDoc(px, px,
+    `<g transform="scale(${s})">
+       <rect width="108" height="108" fill="url(#bg)"/>
+       <radialGradient id="glow108" cx="0.3" cy="0.22" r="0.62">
+         <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+       </radialGradient>
+       <rect width="108" height="108" fill="url(#glow108)"/>
+     </g>`);
+};
+
+// Ảnh splash: nền trắng, icon bo góc ở giữa
+const splash = (w, h) => {
+  const t = Math.round(Math.min(w, h) * 0.32);
+  const x = Math.round((w - t) / 2), y = Math.round((h - t) / 2);
+  return svgDoc(w, h,
+    `<rect width="${w}" height="${h}" fill="#FFFFFF"/>
+     <svg x="${x}" y="${y}" width="${t}" height="${t}" viewBox="0 0 100 100">${tile100()}</svg>`);
+};
+// Nội dung tile trong hệ 100×100 (dùng nhúng vào splash)
+function tile100() {
+  return `<rect width="100" height="100" rx="22" fill="url(#bg)"/>
+    <rect width="100" height="100" rx="22" fill="url(#glow)"/>
+    ${glyph(1, 50, 50)}`;
 }
 
-function render(size) {
-  const SS = 2; // siêu mẫu 2x cho cạnh mượt
-  const buf = Buffer.alloc(size * size * 4);
-  const S = shapes();
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      let r = 0, g = 0, b = 0;
-      for (let sy = 0; sy < SS; sy++) for (let sx = 0; sx < SS; sx++) {
-        const fx = ((x + (sx + 0.5) / SS) / size) * 512;
-        const fy = ((y + (sy + 0.5) / SS) / size) * 512;
-        let col = DARK;
-        for (const [rx, ry, rw, rh, rr, c] of S) {
-          if (rr === 0 ? (fx >= rx && fx <= rx + rw && fy >= ry && fy <= ry + rh) : insideRoundRect(fx, fy, rx, ry, rw, rh, rr)) col = c;
-        }
-        r += col[0]; g += col[1]; b += col[2];
-      }
-      const i = (y * size + x) * 4;
-      buf[i] = Math.round(r / (SS * SS)); buf[i + 1] = Math.round(g / (SS * SS)); buf[i + 2] = Math.round(b / (SS * SS)); buf[i + 3] = 255;
-    }
-  }
-  return encodePng(size, buf);
+/* ---------- PWA (app/public) ---------- */
+writeFileSync(resolve(publicDir, 'icon.svg'), svgDoc(512, 512,
+  `<rect width="512" height="512" rx="${512 * 0.22}" fill="url(#bg)"/>
+   <rect width="512" height="512" rx="${512 * 0.22}" fill="url(#glow)"/>
+   ${glyph(1 * 512 / 100, 256, 256)}`));
+console.log('wrote app/public/icon.svg');
+render(fullSquare(192, 0.88), resolve(publicDir, 'icon-192.png'), 192, 192);
+render(fullSquare(512, 0.88), resolve(publicDir, 'icon-512.png'), 512, 512);
+render(fullSquare(512, 0.76), resolve(publicDir, 'icon-maskable-512.png'), 512, 512);
+render(fullSquare(180, 0.88), resolve(publicDir, 'apple-touch-icon.png'), 180, 180);
+
+/* ---------- Android (APK) ---------- */
+const densities = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
+for (const [d, k] of Object.entries(densities)) {
+  const dir = resolve(resDir, `mipmap-${d}`);
+  const legacy = Math.round(48 * k);       // 48dp
+  const layer = Math.round(108 * k);       // 108dp
+  render(tile(legacy), resolve(dir, 'ic_launcher.png'), legacy, legacy);
+  render(roundIcon(legacy), resolve(dir, 'ic_launcher_round.png'), legacy, legacy);
+  render(adaptiveForeground(layer), resolve(dir, 'ic_launcher_foreground.png'), layer, layer, { transparent: true });
+  render(adaptiveBackground(layer), resolve(dir, 'ic_launcher_background.png'), layer, layer);
 }
 
-for (const size of [192, 512]) {
-  const p = resolve(outDir, `icon-${size}.png`);
-  writeFileSync(p, render(size));
-  console.log('wrote', p);
+/* ---------- Splash (giữ nguyên kích thước các file hiện có) ---------- */
+const splashFiles = [
+  'drawable/splash.png',
+  ...['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'].flatMap((d) => [`drawable-land-${d}/splash.png`, `drawable-port-${d}/splash.png`]),
+];
+for (const rel of splashFiles) {
+  const p = resolve(resDir, rel);
+  if (!existsSync(p)) { console.warn('bỏ qua (không có file gốc):', rel); continue; }
+  const b = readFileSync(p);
+  const w = b.readUInt32BE(16), h = b.readUInt32BE(20);
+  render(splash(w, h), p, w, h);
 }
+
+rmSync(work, { recursive: true, force: true });
+console.log('Xong.');
