@@ -236,8 +236,10 @@ export default function InspectionPage() {
       <div className="tag-card mb-3 p-3 pl-4" style={{ ['--tag-color' as string]: '#0F172A' }}>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="mono text-xs font-bold text-pccc-redDark">{device.qr_code_id}</div>
-            <div className="truncate text-sm font-bold text-pccc-ink">{device.room_corridor ? `${device.room_corridor} — ` : ''}{device.location_detail || device.elevation_section}</div>
+            <div className="truncate text-sm font-bold text-pccc-ink">{device.device_name}</div>
+            <div className="mono text-base font-bold leading-tight text-pccc-redDark">{device.device_code || '—'}</div>
+            <div className="mono text-xs font-semibold text-pccc-ink">{device.qr_code_id}</div>
+            <div className="truncate text-xs text-slate-600">{device.room_corridor ? `${device.room_corridor} — ` : ''}{device.location_detail || device.elevation_section}</div>
             <div className="mt-0.5 text-xs text-slate-600">Kỳ dự kiến: <span className="mono font-bold">{formatPeriod(previewMonth)}</span> • {device.last_inspection_month === previewMonth ? `Đã kiểm tra kỳ này: ${device.last_inspection_result === 'PASS' ? 'Đạt' : 'Không đạt'} (${formatDateTime(device.last_inspected_at)})` : 'Chưa kiểm tra trong kỳ này'}</div>
           </div>
           <StatusBadge status={device.computed_status} short />

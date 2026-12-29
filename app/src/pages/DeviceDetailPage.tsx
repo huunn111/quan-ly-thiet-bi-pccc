@@ -148,9 +148,9 @@ export default function DeviceDetailPage() {
       <div className="tag-card mb-3 p-4 pl-5" style={{ ['--tag-color' as string]: d.computed_status === 'DEFECTIVE' ? '#DC2626' : (d.computed_status === 'EXPIRED' || d.computed_status === 'EXPIRING_SOON') ? '#F59E0B' : d.computed_status === 'DECOMMISSIONED' ? '#64748B' : '#16A34A' }}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="mono text-xs font-bold text-pccc-redDark">{d.qr_code_id}</div>
             <h2 className="text-lg font-extrabold leading-tight text-pccc-ink">{d.device_name}</h2>
-            <div className="mono text-sm font-semibold text-pccc-ink2">{d.device_code}</div>
+            <div className="mono text-lg font-bold leading-tight text-pccc-redDark">{d.device_code || '—'}</div>
+            <div className="mono text-sm font-semibold text-pccc-ink">{d.qr_code_id}</div>
             <div className="mt-1 text-xs text-slate-600">{categoryLabel(d.category)} • {d.sub_zone}</div>
           </div>
           <div className="shrink-0"><StatusBadge status={d.computed_status} /></div>
@@ -209,7 +209,7 @@ export default function DeviceDetailPage() {
 
       {cardUrl ? (
         <div className="panel mb-3 flex items-center gap-3 p-3">
-          <QrImage text={cardUrl} size={96} />
+          <QrImage text={cardUrl} size={124} />
           <div className="min-w-0 text-xs text-slate-600">
             <div className="font-bold text-pccc-ink">QR tem thiết bị (thẻ công khai)</div>
             <div className="mt-1 break-all font-mono text-[10px]">{cardUrl}</div>

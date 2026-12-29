@@ -73,8 +73,9 @@ export default function CardPage() {
           <div className="rounded-xl border-2 border-slate-400 bg-slate-200 p-5 text-center text-pccc-ink">
             <div className="text-4xl" aria-hidden>■</div>
             <div className="mt-1 text-lg font-extrabold">Vị trí đã ngừng sử dụng</div>
-            <div className="mono mt-1 text-sm font-bold">{card.qr_code_id}</div>
-            {card.device_code ? <div className="mt-1 text-sm">{card.device_name} • {card.device_code}</div> : null}
+            {card.device_code ? <div className="mono mt-1 text-lg font-bold text-pccc-redDark">{card.device_code}</div> : null}
+            <div className="mono mt-1 text-sm font-semibold">{card.qr_code_id}</div>
+            <div className="mt-1 text-sm">{card.device_name}</div>
           </div>
         ) : null}
 
@@ -83,9 +84,9 @@ export default function CardPage() {
             <div className={cn('rounded-xl border-2 bg-white p-4 text-pccc-ink', STATUS_TONE[card.computed_status]?.border || 'border-slate-300')}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="mono text-xs font-bold text-pccc-redDark">{card.qr_code_id}</div>
                   <h2 className="text-xl font-extrabold leading-tight">{card.device_name}</h2>
-                  <div className="mono text-sm font-semibold text-pccc-ink2">{card.device_code}</div>
+                  <div className="mono text-lg font-bold leading-tight text-pccc-redDark">{card.device_code || '—'}</div>
+                  <div className="mono text-sm font-semibold text-pccc-ink">{card.qr_code_id}</div>
                 </div>
                 <StatusBadge status={card.computed_status} />
               </div>
