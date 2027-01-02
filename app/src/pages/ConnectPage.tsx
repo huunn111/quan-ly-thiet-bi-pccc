@@ -63,11 +63,8 @@ export default function ConnectPage() {
     }
     setBusy(true);
     try {
+      // Lấy mã công trình hiện hành từ máy chủ; QR Kết nối / tem in trước khi đổi mã (mang mã cũ) vẫn dùng được
       const p = await callApi<PingResult>(parsed.api_url, 'ping');
-      if (parsed.tenant_id && String(p.tenant_id).toUpperCase() !== String(parsed.tenant_id).toUpperCase()) {
-        setError('Mã kết nối không khớp công trình này (tenant_id khác).');
-        return;
-      }
       const ws = addWorkspace({
         api_url: parsed.api_url,
         tenant_id: p.tenant_id,
@@ -114,9 +111,12 @@ export default function ConnectPage() {
     try {
       const saved = workspaces.find((w) => String(w.tenant_id).toUpperCase() === tid);
       if (saved) { finishConnect(saved); return; }
+      // Danh bạ có thể còn ghi mã cũ (file tĩnh trong app, không sửa được khi đổi mã công trình):
+      // thử ping mọi máy chủ trong danh bạ (ưu tiên mục ghi đúng mã) rồi so mã do máy chủ trả về.
       const dir = await fetchTenantDirectory();
       const dirUrls = dir
-        .filter((t) => t && String(t.tenant_id || '').toUpperCase() === tid && t.api_url)
+        .filter((t) => t && t.api_url)
+        .sort((a, b) => Number(String(b.tenant_id || '').toUpperCase() === tid) - Number(String(a.tenant_id || '').toUpperCase() === tid))
         .map((t) => normalizeApiUrl(String(t.api_url)));
       const srv = normalizeApiUrl(serverUrl);
       const urls = Array.from(new Set<string>([

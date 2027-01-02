@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppConfig, AuthState, User, Workspace } from '../types';
 import { callWorkspace, ApiError, isNetworkError, errorMessage } from '../lib/api';
-import { workspaceIdOf, normalizeApiUrl } from '../lib/utils';
+import { workspaceIdOf, workspaceKeyFor, normalizeApiUrl } from '../lib/utils';
 import { queueCounts as getQueueCounts, requestPersistentStorage } from '../lib/db';
 import { processQueue } from '../lib/sync';
 
@@ -105,8 +105,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const addWorkspace = useCallback((p: { api_url: string; tenant_id: string; org_name?: string; app_base_url?: string }): Workspace => {
     const api_url = normalizeApiUrl(p.api_url);
-    const workspace_id = workspaceIdOf(api_url, p.tenant_id);
-    const existing = readJson<Workspace[]>(LS_WS, []).find((w) => w.workspace_id === workspace_id);
+    const all = readJson<Workspace[]>(LS_WS, []);
+    // Khớp theo cả api_url: đổi mã công trình xong kết nối lại không tạo mục trùng, giữ nguyên
+    // phiên đăng nhập, hàng đợi và thiết bị lưu offline của công trình trên máy này.
+    const workspace_id = workspaceKeyFor(all, api_url, p.tenant_id);
+    const existing = all.find((w) => w.workspace_id === workspace_id);
     const ws: Workspace = {
       workspace_id,
       api_url,
@@ -115,9 +118,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       app_base_url: p.app_base_url || existing?.app_base_url || '',
       added_at: existing?.added_at || new Date().toISOString(),
     };
-    const rest = readJson<Workspace[]>(LS_WS, []).filter((w) => w.workspace_id !== workspace_id);
-    const list = [...rest, ws];
-    persistWorkspaces(list);
+    persistWorkspaces([...all.filter((w) => w.workspace_id !== workspace_id), ws]);
     return ws;
   }, [persistWorkspaces]);
 
@@ -179,13 +180,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       setConfig(res.config);
       try { localStorage.setItem(cfgKey(ws.workspace_id), JSON.stringify(res.config)); } catch { /* bỏ qua */ }
+      // Mã công trình đã được đổi trên máy chủ (từ thiết bị khác): tự cập nhật mã lưu trên máy này
+      if (res.config?.tenant_id && ws.tenant_id && res.config.tenant_id.toUpperCase() !== ws.tenant_id.toUpperCase()) {
+        updateWorkspaceTenant(ws.workspace_id, res.config.tenant_id);
+      }
     } catch (e) {
       if (e instanceof ApiError && e.code === 'UNAUTHENTICATED') {
         setAuthFor(ws, null);
       }
       // lỗi mạng: giữ nguyên phiên + config đã cache để làm việc offline
     }
-  }, [setAuthFor]);
+  }, [setAuthFor, updateWorkspaceTenant]);
 
   const refreshSync = useCallback(async () => {
     const ws = currentRef.current;

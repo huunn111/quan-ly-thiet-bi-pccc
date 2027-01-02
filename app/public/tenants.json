@@ -1,5 +1,5 @@
 {
-  "mo_ta": "Danh bạ công trình: khi nhập mã công trình (tenant_id) trên thiết bị mới, app tra file này để biết địa chỉ máy chủ Web App Apps Script (/exec). Thêm mỗi công trình một dòng trong mảng tenants {tenant_id, api_url, org_name}. Sửa file này rồi commit để GitHub Actions triển khai lại.",
+  "mo_ta": "Danh bạ công trình: khi nhập mã công trình (tenant_id) trên thiết bị mới, app ping các máy chủ trong file này và so mã công trình do máy chủ trả về — không cần sửa file khi đổi mã công trình. Thêm mỗi công trình một dòng trong mảng tenants {tenant_id, api_url, org_name}. Sửa file này rồi commit để GitHub Actions triển khai lại.",
   "updated_at": "2026-12-27",
   "tenants": [
     {

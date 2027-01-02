@@ -87,11 +87,9 @@ export default function ScanPage() {
     }
     if (parsed.type === 'card' || parsed.type === 'qr') {
       if (parsed.type === 'card') {
+        // Chỉ so theo địa chỉ máy chủ: tem in trước khi đổi mã công trình vẫn dùng được
+        // (mã công trình trong tem có thể là mã cũ).
         if (parsed.api_url && current && normalizeApiUrl(parsed.api_url) !== current.api_url) {
-          rescan({ tone: 'error', text: 'Mã QR không thuộc công trình này.' });
-          return;
-        }
-        if (parsed.tenant_id && current && parsed.tenant_id !== current.tenant_id) {
           rescan({ tone: 'error', text: 'Mã QR không thuộc công trình này.' });
           return;
         }

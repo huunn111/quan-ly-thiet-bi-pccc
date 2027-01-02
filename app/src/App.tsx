@@ -1,5 +1,6 @@
-import React from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import React, { useEffect, useRef } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { backAction } from './lib/backNav';
 import { useApp } from './state/AppContext';
 import ConnectPage from './pages/ConnectPage';
 import LoginPage from './pages/LoginPage';
@@ -32,9 +33,34 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+/** Cầu nối cho MainActivity (APK): phím Back Android gọi window.__pcccBack() → 'handled' (app đã xử lý) | 'exit' (thoát app). */
+function HardwareBackBridge() {
+  const nav = useNavigate();
+  const loc = useLocation();
+  const stateRef = useRef({ path: loc.pathname, nav });
+  stateRef.current = { path: loc.pathname, nav };
+  useEffect(() => {
+    const w = window as unknown as { __pcccBack?: () => 'handled' | 'exit' };
+    w.__pcccBack = () => {
+      const { path, nav: go } = stateRef.current;
+      // HashRouter của react-router lưu vị trí hiện tại trong history.state.idx (0 = trang đầu tiên của app)
+      const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+      const action = backAction(path, idx);
+      if (action === 'exit') return 'exit';
+      if (action === 'back') go(-1);
+      else go('/', { replace: true });
+      return 'handled';
+    };
+    return () => { delete w.__pcccBack; };
+  }, []);
+  return null;
+}
+
 export default function App() {
   return (
-    <Routes>
+    <>
+      <HardwareBackBridge />
+      <Routes>
       <Route path="/connect" element={<ConnectPage />} />
       <Route path="/card" element={<CardPage />} />
       <Route path="/login" element={<RequireWorkspace><LoginPage /></RequireWorkspace>} />
@@ -52,6 +78,7 @@ export default function App() {
       <Route path="/settings" element={<RequireWorkspace><RequireAuth><SettingsPage /></RequireAuth></RequireWorkspace>} />
       <Route path="/migrate" element={<RequireWorkspace><RequireAuth><MigratePage /></RequireAuth></RequireWorkspace>} />
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      </Routes>
+    </>
   );
 }

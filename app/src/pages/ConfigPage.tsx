@@ -200,7 +200,7 @@ export default function ConfigPage() {
         <div>
           <label className="label" htmlFor="cf-tenant">Mã công trình (tenant_id)</label>
           <input id="cf-tenant" className="field font-mono uppercase" value={tenantId} onChange={(e) => setTenantId(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))} maxLength={24} autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="VD: NMTD-SONLA" />
-          <p className="mt-1 text-xs text-slate-600">Mã dùng để nhập khi kết nối công trình ở thiết bị khác (3–24 ký tự A–Z, 0–9, dấu gạch ngang). Đổi mã không làm mất dữ liệu; QR Kết nối cũ cần chia sẻ lại từ Cài đặt.</p>
+          <p className="mt-1 text-xs text-slate-600">Mã dùng để nhập khi kết nối công trình ở thiết bị khác (3–24 ký tự A–Z, 0–9, dấu gạch ngang). Đổi mã không làm mất dữ liệu; tem QR đã in và QR Kết nối cũ vẫn dùng được; thiết bị khác tự cập nhật mã mới khi có mạng.</p>
         </div>
         {tenantChanged ? (
           <div>

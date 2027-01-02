@@ -78,7 +78,8 @@ export function QrScanner({ onDecode, onError, className, hint }: QrScannerProps
       if (cancelled) return;
       raf = window.requestAnimationFrame(tick);
       const now = performance.now();
-      if (now < pausedUntil || now - lastScan < 90) return;
+      // Quét dày hơn (≈20 khung/giây) để bắt mã nhanh, đỡ phải giữ máy lâu
+      if (now < pausedUntil || now - lastScan < 50) return;
       const video = videoRef.current;
       const canvas = canvasRef.current;
       if (!video || !canvas || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
@@ -88,7 +89,8 @@ export function QrScanner({ onDecode, onError, className, hint }: QrScannerProps
       const side = Math.min(video.videoWidth, video.videoHeight);
       const sx = (video.videoWidth - side) / 2;
       const sy = (video.videoHeight - side) / 2;
-      const out = Math.min(480, side);
+      // Giải mã ở độ phân giải cao (tối đa 640px) để đọc được tem nhỏ / đặt xa hơn
+      const out = Math.min(640, side);
       canvas.width = out;
       canvas.height = out;
       const ctx = canvas.getContext('2d', { willReadFrequently: true });

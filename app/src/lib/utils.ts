@@ -42,6 +42,17 @@ export function workspaceIdOf(apiUrl: string, tenantId: string): string {
   return sha1Hex(apiUrl + '|' + tenantId).slice(0, 16);
 }
 
+/**
+ * Khóa (workspace_id) của công trình khi kết nối. Một địa chỉ máy chủ chỉ thuộc một công trình:
+ * nếu đã có công trình cùng api_url (kể cả mang mã công trình cũ sau khi đổi mã) thì giữ nguyên khóa cũ
+ * để không tạo mục trùng và giữ phiên đăng nhập, hàng đợi, thiết bị lưu offline trên máy.
+ */
+export function workspaceKeyFor(list: Array<{ workspace_id: string; api_url: string }>, apiUrl: string, tenantId: string): string {
+  const byId = workspaceIdOf(apiUrl, tenantId);
+  const hit = list.find((w) => w.workspace_id === byId) || list.find((w) => w.api_url === apiUrl);
+  return hit ? hit.workspace_id : byId;
+}
+
 export function uuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
   const b = new Uint8Array(16);
